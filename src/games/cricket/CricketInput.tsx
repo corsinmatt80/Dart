@@ -1,8 +1,8 @@
-import React from 'react';
 import { Undo2, X } from 'lucide-react';
+import { HitData } from '../types';
 
 interface CricketInputProps {
-  onHit: (hitData: { value: number; multiplier: 1 | 2 | 3; points: number }) => void;
+  onHit: (hit: HitData) => void;
   onUndo?: () => void;
   undoAvailable?: boolean;
   disabled?: boolean;
@@ -11,24 +11,8 @@ interface CricketInputProps {
 const CRICKET_NUMBERS = [20, 19, 18, 17, 16, 15] as const;
 
 function CricketInput({ onHit, onUndo, undoAvailable = false, disabled = false }: CricketInputProps) {
-  
-  const handleHit = (value: number, multiplier: 1 | 2 | 3) => {
-    if (disabled) return;
-    onHit({
-      value,
-      multiplier,
-      points: value * multiplier,
-    });
-  };
-
-  const handleMiss = () => {
-    if (disabled) return;
-    onHit({
-      value: 0,
-      multiplier: 1,
-      points: 0,
-    });
-  };
+  const handleHit = (value: number, multiplier: 1 | 2 | 3) =>
+    onHit({ value, multiplier, points: value * multiplier });
 
   return (
     <div className="bg-white/10 backdrop-blur-md rounded-xl p-4 border border-white/20">
@@ -80,7 +64,7 @@ function CricketInput({ onHit, onUndo, undoAvailable = false, disabled = false }
             disabled={disabled}
             className="py-3 bg-red-600/50 hover:bg-red-600/70 rounded-lg text-white font-bold transition disabled:opacity-50"
           >
-            Bulls Eye (50)
+            Bullseye (50)
           </button>
         </div>
       </div>
@@ -88,18 +72,18 @@ function CricketInput({ onHit, onUndo, undoAvailable = false, disabled = false }
       {/* Miss & Undo Section */}
       <div className="grid grid-cols-2 gap-2">
         <button
-          onClick={handleMiss}
+          onClick={() => handleHit(0, 1)}
           disabled={disabled}
           className="py-3 bg-gray-600/50 hover:bg-gray-600/70 rounded-lg text-white font-bold transition flex items-center justify-center gap-2 disabled:opacity-50"
         >
-          <X size={18} /> Miss
+          <X size={18} /> Daneben
         </button>
         <button
           onClick={onUndo}
           disabled={!undoAvailable || disabled}
           className="py-3 bg-orange-600/50 hover:bg-orange-600/70 rounded-lg text-white font-bold transition flex items-center justify-center gap-2 disabled:opacity-50"
         >
-          <Undo2 size={18} /> Undo
+          <Undo2 size={18} /> Zurück
         </button>
       </div>
     </div>

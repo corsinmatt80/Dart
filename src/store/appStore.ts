@@ -1,227 +1,93 @@
 import { create } from 'zustand';
-import { GameType, Player, InputMode } from '../games/types';
-import { KillerGameState, createInitialKillerState, procesKillerHit } from '../games/killer/types';
-import { Darts501GameState, Darts501Options, createInitialDarts501State, processDarts501Hit } from '../games/darts501/types';
-import { CricketGameState, createInitialCricketState, processCricketHit } from '../games/cricket/types';
-import { LimboGameState, createInitialLimboState, processLimboHit } from '../games/limbo/types';
-import { HitData } from '../games/types';
-import { deepClone } from '../utils/clone';
+import { persist } from 'zustand/middleware';
+import { GameType, Player, normalizeHit } from '../games/types';
+import { GameOptions, GameState, gameLogic, logicFor } from '../games/logic';
 
-type GameState = KillerGameState | Darts501GameState | CricketGameState | LimboGameState | null;
+/** So viele Undo-Schritte überleben einen Reload (begrenzt den localStorage-Bedarf). */
+const PERSISTED_HISTORY = 60;
 
 interface AppStore {
-  // Game selection
-  currentGame: GameType | null;
-  setCurrentGame(game: GameType): void;
-
-  // Players
   players: Player[];
+  /** Neue Spieler beenden ein laufendes Spiel. */
   setPlayers(players: Player[]): void;
 
-  // Game state
-  gameState: GameState;
-  darts501Options: Darts501Options | null;
-  initializeGame(game: GameType, players: Player[]): void;
-  initializeDarts501(players: Player[], options: Darts501Options): void;
-  initializeCricket(players: Player[]): void;
-  initializeLimbo(players: Player[], startLimit: number, lives: number): void;
-  recordHit(hitData: HitData): void;
-  endTurn(): void;
-  resetGame(): void;
-  restartGame(): void;
-  startNewLeg(): void;
-  limboOptions: { startLimit: number; lives: number } | null;
-
-  // Input mode
-  inputMode: InputMode;
-  setInputMode(mode: InputMode): void;
-
-  // History for undo
+  /** Das laufende oder zuletzt beendete Spiel; `gameState.type` sagt, welches. */
+  gameState: GameState | null;
   history: GameState[];
-  initialGameState: GameState;
+  startGame<K extends GameType>(type: K, options: GameOptions<K>): void;
+  recordHit(hit: { value: number; multiplier: number }): void;
+  endTurn(): void;
   undo(): void;
+  startNewLeg(): void;
+  restartGame(): void;
+  clearGame(): void;
 
-  // Sound settings
   soundEnabled: boolean;
-  setSoundEnabled(enabled: boolean): void;
   toggleSound(): void;
 }
 
-export const useAppStore = create<AppStore>((set) => ({
-  currentGame: null,
-  players: [],
-  gameState: null,
-  initialGameState: null,
-  darts501Options: null,
-  limboOptions: null,
-  inputMode: 'manual',
-  history: [],
-  soundEnabled: true,
+export const useAppStore = create<AppStore>()(
+  persist(
+    (set) => ({
+      players: [],
+      gameState: null,
+      history: [],
+      soundEnabled: true,
 
-  setCurrentGame: (game) => set({ currentGame: game }),
+      setPlayers: (players) => set({ players, gameState: null, history: [] }),
 
-  setPlayers: (players) => set({ players }),
+      startGame: (type, options) =>
+        set((s) => ({ gameState: gameLogic[type].create(s.players, options), history: [] })),
 
-  initializeGame: (game, players) => {
-    let gameState: GameState = null;
-    
-    if (game === 'killer') {
-      gameState = createInitialKillerState(players);
+      recordHit: (hit) =>
+        set((s) => {
+          if (!s.gameState) return s;
+          const gameState = logicFor(s.gameState).processHit(s.gameState, normalizeHit(hit));
+          if (gameState === s.gameState) return s;
+          return { gameState, history: [...s.history, s.gameState] };
+        }),
+
+      // Kein eigener Undo-Schritt: Undo nimmt immer den letzten Wurf zurück.
+      endTurn: () =>
+        set((s) => {
+          if (!s.gameState) return s;
+          return { gameState: logicFor(s.gameState).endTurn?.(s.gameState) ?? s.gameState };
+        }),
+
+      undo: () =>
+        set((s) => {
+          const previous = s.history[s.history.length - 1];
+          if (!previous) return s;
+          return { gameState: previous, history: s.history.slice(0, -1) };
+        }),
+
+      startNewLeg: () =>
+        set((s) => {
+          const next = s.gameState && logicFor(s.gameState).nextLeg?.(s.gameState);
+          return next ? { gameState: next, history: [] } : s;
+        }),
+
+      restartGame: () =>
+        set((s) => {
+          if (!s.gameState) return s;
+          const gameState = logicFor(s.gameState).create(s.players, s.gameState.options);
+          return { gameState, history: [] };
+        }),
+
+      clearGame: () => set({ gameState: null, history: [] }),
+
+      toggleSound: () => set((s) => ({ soundEnabled: !s.soundEnabled })),
+    }),
+    {
+      name: 'dart-game-hub',
+      // Bei inkompatiblen Änderungen an den Spielzuständen erhöhen; alte Stände verfallen dann.
+      version: 1,
+      partialize: (s) => ({
+        players: s.players,
+        gameState: s.gameState,
+        history: s.history.slice(-PERSISTED_HISTORY),
+        soundEnabled: s.soundEnabled,
+      }),
     }
-    // Note: darts501 should use initializeDarts501 instead
-
-    set({
-      currentGame: game,
-      players,
-      gameState,
-      initialGameState: deepClone(gameState),
-      history: [],
-    });
-  },
-
-  initializeDarts501: (players, options) => {
-    const gameState = createInitialDarts501State(players, undefined, options);
-
-    set({
-      currentGame: 'darts501',
-      players,
-      gameState,
-      darts501Options: options,
-      initialGameState: deepClone(gameState),
-      history: [],
-    });
-  },
-
-  initializeCricket: (players) => {
-    const gameState = createInitialCricketState(players);
-
-    set({
-      currentGame: 'cricket',
-      players,
-      gameState,
-      initialGameState: deepClone(gameState),
-      history: [],
-    });
-  },
-
-  initializeLimbo: (players, startLimit, lives) => {
-    const gameState = createInitialLimboState(players, startLimit, lives);
-
-    set({
-      currentGame: 'limbo',
-      players,
-      gameState,
-      limboOptions: { startLimit, lives },
-      initialGameState: deepClone(gameState),
-      history: [],
-    });
-  },
-
-  recordHit: (hitData) =>
-    set((state) => {
-      if (!state.gameState || !state.currentGame) return state;
-
-      const newHistory = [...state.history, deepClone(state.gameState)];
-
-      let newGameState: GameState = null;
-      if (state.currentGame === 'killer') {
-        newGameState = procesKillerHit(state.gameState as KillerGameState, hitData);
-      } else if (state.currentGame === 'darts501') {
-        newGameState = processDarts501Hit(state.gameState as Darts501GameState, hitData);
-      } else if (state.currentGame === 'cricket') {
-        newGameState = processCricketHit(state.gameState as CricketGameState, hitData);
-      } else if (state.currentGame === 'limbo') {
-        newGameState = processLimboHit(state.gameState as LimboGameState, hitData);
-      }
-
-      return {
-        gameState: newGameState,
-        history: newHistory,
-      };
-    }),
-
-  endTurn: () =>
-    set((state) => {
-      if (!state.gameState || !state.currentGame) return state;
-
-      const newState = deepClone(state.gameState);
-
-      if (state.currentGame === 'killer') {
-        const killerState = newState as KillerGameState;
-        do {
-          killerState.currentPlayerIndex = (killerState.currentPlayerIndex + 1) % killerState.players.length;
-        } while (killerState.players[killerState.currentPlayerIndex].eliminated);
-        killerState.players[killerState.currentPlayerIndex].shots = 0;
-      } else if (state.currentGame === 'darts501') {
-        const dartsState = newState as Darts501GameState;
-        do {
-          dartsState.currentPlayerIndex = (dartsState.currentPlayerIndex + 1) % dartsState.players.length;
-        } while (dartsState.players[dartsState.currentPlayerIndex].eliminated);
-        dartsState.players[dartsState.currentPlayerIndex].shots = 0;
-      }
-
-      return { gameState: newState };
-    }),
-
-  resetGame: () => set({ currentGame: null, gameState: null, initialGameState: null, history: [], darts501Options: null, limboOptions: null }),
-
-  restartGame: () => set((state) => {
-    if (!state.currentGame || state.players.length === 0) return state;
-
-    let newGameState: GameState = null;
-
-    if (state.currentGame === 'killer') {
-      newGameState = createInitialKillerState(state.players);
-    } else if (state.currentGame === 'darts501' && state.darts501Options) {
-      newGameState = createInitialDarts501State(state.players, undefined, state.darts501Options);
-    } else if (state.currentGame === 'cricket') {
-      newGameState = createInitialCricketState(state.players);
-    } else if (state.currentGame === 'limbo' && state.limboOptions) {
-      newGameState = createInitialLimboState(state.players, state.limboOptions.startLimit, state.limboOptions.lives);
-    }
-
-    return {
-      gameState: newGameState,
-      initialGameState: deepClone(newGameState),
-      history: [],
-    };
-  }),
-
-  startNewLeg: () => set((state) => {
-    if (!state.gameState || state.currentGame !== 'darts501') return state;
-    
-    const dartsState = state.gameState as Darts501GameState;
-    const newGameState = createInitialDarts501State(
-      state.players,
-      dartsState.players,
-      state.darts501Options ?? dartsState.options
-    );
-    
-    return {
-      gameState: newGameState,
-      history: [],
-    };
-  }),
-
-  setInputMode: (mode) => set({ inputMode: mode }),
-
-  undo: () =>
-    set((state) => {
-      if (state.history.length === 0) return state;
-
-      // Hole den previousState BEVOR die history gekürzt wird
-      const previousState = state.history[state.history.length - 1];
-      // DANN kürze die history
-      const newHistory = state.history.slice(0, -1);
-
-      if (!previousState) return state;
-
-      return {
-        gameState: previousState,
-        history: newHistory,
-      };
-    }),
-
-  setSoundEnabled: (enabled) => set({ soundEnabled: enabled }),
-  toggleSound: () => set((state) => ({ soundEnabled: !state.soundEnabled })),
-}));
+  )
+);

@@ -1,9 +1,11 @@
 // useSpeak.ts: React hook for speech synthesis
 import { useCallback } from 'react';
+import { useAppStore } from '../store/appStore';
 
 export function useSpeak() {
   // Speaks a given text string
   const speak = useCallback((text: string) => {
+    if (!useAppStore.getState().soundEnabled) return;
     if (!('speechSynthesis' in window)) return;
     // Cancel any ongoing speech
     window.speechSynthesis.cancel();

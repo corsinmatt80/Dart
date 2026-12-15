@@ -1,20 +1,46 @@
-import React from 'react';
+import { Play, Smartphone, Users } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
-import { navigateTo, navigateToMenu } from '../App';
-import { Skull, Target, RotateCcw, Smartphone, CircleDot, TrendingDown } from 'lucide-react';
+import { navigateTo } from '../lib/navigation';
+import { GameType } from '../games/types';
+import { GAME_TYPES, gameRegistry } from '../games/registry';
 
 function GameMenu() {
-  const { players, setPlayers } = useAppStore();
+  const players = useAppStore((s) => s.players);
+  const gameState = useAppStore((s) => s.gameState);
+  const clearGame = useAppStore((s) => s.clearGame);
+  const running = gameState?.gamePhase === 'playing' ? gameState : null;
 
-  const selectGame = (game: 'killer' | 'darts501' | 'cricket' | 'limbo') => {
+  const selectGame = (game: GameType) => {
+    if (running) {
+      const title = gameRegistry[running.type].title;
+      if (!window.confirm(`Das laufende ${title}-Spiel verwerfen und neu beginnen?`)) return;
+    }
+    clearGame();
     navigateTo(game);
   };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-dark via-blue-900 to-dark flex items-center justify-center p-4">
       <div className="w-full max-w-2xl">
-        <h1 className="text-4xl font-bold text-center mb-2 text-accent">Game Selection</h1>
-        <p className="text-center text-gray-400 mb-12">Choose your Dart game</p>
+        <h1 className="text-4xl font-bold text-center mb-2 text-accent">Spielauswahl</h1>
+        <p className="text-center text-gray-400 mb-12">Wähle dein Dart-Spiel</p>
+
+        {running && (
+          <button
+            onClick={() => navigateTo(running.type)}
+            className="w-full bg-green-600/40 border border-green-400 rounded-lg p-4 mb-4 text-left hover:bg-green-600/60 transition flex items-center gap-3"
+          >
+            <Play className="text-green-300 shrink-0" size={24} />
+            <span>
+              <span className="block text-white font-bold">
+                {gameRegistry[running.type].title} fortsetzen
+              </span>
+              <span className="block text-green-200 text-sm">
+                {running.players[running.currentPlayerIndex].name} ist am Wurf
+              </span>
+            </span>
+          </button>
+        )}
 
         {/* Handy-Kamera verbinden */}
         <button
@@ -31,72 +57,38 @@ function GameMenu() {
         </button>
 
         <div className="grid md:grid-cols-2 gap-6 mb-8">
-          {/* Killer Card */}
-          <div
-            onClick={() => selectGame('killer')}
-            className="bg-white/10 backdrop-blur-md rounded-lg p-6 cursor-pointer hover:bg-white/20 transition transform hover:scale-105 border border-white/30"
-          >
-            <Skull className="text-red-500 mb-4" size={40} />
-            <h2 className="text-2xl font-bold text-white mb-2">Killer</h2>
-            <p className="text-gray-300 mb-4">
-              The classic elimination game. Get three on your number, then eliminate opponents.
-            </p>
-            <div className="text-red-500 font-semibold">Click to Play →</div>
-          </div>
-
-          {/* 501 Card */}
-          <div
-            onClick={() => selectGame('darts501')}
-            className="bg-white/10 backdrop-blur-md rounded-lg p-6 cursor-pointer hover:bg-white/20 transition transform hover:scale-105 border border-white/30"
-          >
-            <Target className="text-accent mb-4" size={40} />
-            <h2 className="text-2xl font-bold text-white mb-2">501</h2>
-            <p className="text-gray-300 mb-4">
-              The professional scoring game. Count down from 501 to exactly 0 on a double.
-            </p>
-            <div className="text-accent font-semibold">Click to Play →</div>
-          </div>
-
-          {/* Cricket Card */}
-          <div
-            onClick={() => selectGame('cricket')}
-            className="bg-white/10 backdrop-blur-md rounded-lg p-6 cursor-pointer hover:bg-white/20 transition transform hover:scale-105 border border-white/30"
-          >
-            <CircleDot className="text-green-400 mb-4" size={40} />
-            <h2 className="text-2xl font-bold text-white mb-2">Cricket</h2>
-            <p className="text-gray-300 mb-4">
-              Hit 15-20 and Bull three times to close, then score points. First to close all wins!
-            </p>
-            <div className="text-green-400 font-semibold">Click to Play →</div>
-          </div>
-
-          {/* Limbo Card */}
-          <div
-            onClick={() => selectGame('limbo')}
-            className="bg-white/10 backdrop-blur-md rounded-lg p-6 cursor-pointer hover:bg-white/20 transition transform hover:scale-105 border border-white/30"
-          >
-            <TrendingDown className="text-purple-400 mb-4" size={40} />
-            <h2 className="text-2xl font-bold text-white mb-2">Limbo</h2>
-            <p className="text-gray-300 mb-4">
-              How low can you go? Throw 3 darts under the limit. Your total sets the new limit!
-            </p>
-            <div className="text-purple-400 font-semibold">Click to Play →</div>
-          </div>
+          {GAME_TYPES.map((type) => {
+            const { title, description, icon: Icon, colorClassName } = gameRegistry[type];
+            return (
+              <button
+                key={type}
+                onClick={() => selectGame(type)}
+                className="flex flex-col items-start text-left bg-white/10 backdrop-blur-md rounded-lg p-6 hover:bg-white/20 transition transform hover:scale-105 border border-white/30"
+              >
+                <Icon className={`${colorClassName} mb-4`} size={40} />
+                <span className="text-2xl font-bold text-white mb-2">{title}</span>
+                <span className="text-gray-300 mb-4">{description}</span>
+                <span className={`${colorClassName} font-semibold mt-auto`}>Spielen →</span>
+              </button>
+            );
+          })}
         </div>
 
         <button
-          onClick={() => { setPlayers([]); navigateToMenu(); }}
+          onClick={() => navigateTo('players')}
           className="w-full px-6 py-3 bg-white/10 hover:bg-white/20 rounded-lg font-bold text-white transition flex items-center justify-center gap-2 border border-white/30"
         >
-          <RotateCcw size={20} /> Change Players
+          <Users size={20} /> Spieler ändern
         </button>
 
-        {/* Players Info */}
         <div className="mt-8 bg-white/5 rounded-lg p-4 border border-white/20">
-          <p className="text-gray-400 text-sm mb-2">Players ({players.length})</p>
+          <p className="text-gray-400 text-sm mb-2">Spieler ({players.length})</p>
           <div className="flex flex-wrap gap-2">
             {players.map((player) => (
-              <span key={player.id} className="bg-accent/20 text-accent px-3 py-1 rounded-full text-sm">
+              <span
+                key={player.id}
+                className="bg-accent/20 text-accent px-3 py-1 rounded-full text-sm"
+              >
                 {player.name}
               </span>
             ))}

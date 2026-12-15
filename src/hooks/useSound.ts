@@ -16,12 +16,11 @@ type SoundType =
   | 'undo';      // Undo action
 
 export function useSound() {
-  const { soundEnabled } = useAppStore();
   const audioContextRef = useRef<AudioContext | null>(null);
 
   const getAudioContext = useCallback(async () => {
     if (!audioContextRef.current) {
-      audioContextRef.current = new (window.AudioContext || (window as any).webkitAudioContext)();
+      audioContextRef.current = new AudioContext();
     }
     // Resume audio context if suspended (browser autoplay policy)
     if (audioContextRef.current.state === 'suspended') {
@@ -55,7 +54,7 @@ export function useSound() {
   }, [getAudioContext]);
 
   const playSound = useCallback((soundType: SoundType) => {
-    if (!soundEnabled) return;
+    if (!useAppStore.getState().soundEnabled) return;
 
     try {
       switch (soundType) {
@@ -138,12 +137,10 @@ export function useSound() {
     } catch (err) {
       console.error('Sound playback error:', err);
     }
-  }, [soundEnabled, playTone]);
+  }, [playTone]);
 
   // Helper to determine sound type from hit data
   const playSoundForHit = useCallback((hitData: { value: number; multiplier: number }) => {
-    if (!soundEnabled) return;
-
     const { value, multiplier } = hitData;
 
     if (value === 0) {
@@ -159,7 +156,7 @@ export function useSound() {
     } else {
       playSound('hit');
     }
-  }, [soundEnabled, playSound]);
+  }, [playSound]);
 
   return { playSound, playSoundForHit };
 }

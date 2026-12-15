@@ -1,69 +1,40 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAppStore } from './store/appStore';
+import { getRouteFromHash, navigateToMenu } from './lib/navigation';
+import { GameType } from './games/types';
+import { GameStates } from './games/logic';
+import { GameDefinition, gameRegistry, isGameType } from './games/registry';
 import PlayerSetup from './components/PlayerSetup';
 import GameMenu from './components/GameMenu';
-import KillerGame from './games/killer/KillerGame';
-import KillerSetup from './games/killer/KillerSetup';
-import Darts501Game from './games/darts501/Darts501Game';
-import Darts501Setup from './games/darts501/Darts501Setup';
-import CricketGame from './games/cricket/CricketGame';
-import CricketSetup from './games/cricket/CricketSetup';
-import LimboGame from './games/limbo/LimboGame';
-import LimboSetup from './games/limbo/LimboSetup';
 import PhoneCamera from './pages/PhoneCamera';
 import DesktopReceiver from './pages/DesktopReceiver';
 import './styles/global.css';
 
-// Helper to get route from hash (Query-Parameter wie ?h=... abschneiden)
-function getRouteFromHash(): string {
-  const raw = window.location.hash.replace(/^#\/?/, '');
-  return raw.split('?')[0].toLowerCase();
-}
+// DesktopReceiver importiert die Navigation von hier
+export { navigateToMenu };
 
-// Helper to navigate
-export function navigateTo(route: string) {
-  window.location.hash = `#/${route}`;
-}
+/** Zeigt das laufende Spiel dieses Typs oder, falls keines läuft, dessen Setup. */
+function GameScreen<K extends GameType>({ type }: { type: K }) {
+  const gameState = useAppStore((s) => s.gameState);
+  const startGame = useAppStore((s) => s.startGame);
+  const { Setup, Game }: GameDefinition<K> = gameRegistry[type];
 
-export function navigateToMenu() {
-  window.location.hash = '';
+  if (gameState?.type === type) {
+    return <Game state={gameState as GameStates[K]} />;
+  }
+  return <Setup onStart={(options) => startGame(type, options)} onBack={navigateToMenu} />;
 }
 
 function App() {
-  const { currentGame, gameState, players, recordHit, initializeDarts501, initializeCricket, initializeLimbo, setCurrentGame, initializeGame, resetGame } = useAppStore();
-
-  // Get route from hash (als State, damit hashchange ein Re-Render ausloest –
-  // sonst erscheinen Routen wie 'connect'/'camera' nur bei hartem Reload)
+  const hasPlayers = useAppStore((s) => s.players.length > 0);
+  const recordHit = useAppStore((s) => s.recordHit);
   const [route, setRoute] = useState(getRouteFromHash);
-  const isMobileCamera = route === 'camera';
-  const isConnect = route === 'connect';
 
-  // Sync hash with game state
   useEffect(() => {
-    const handleHashChange = () => {
-      const newRoute = getRouteFromHash();
-      setRoute(newRoute);
-
-      if (newRoute === 'killer' && currentGame !== 'killer') {
-        setCurrentGame('killer');
-      } else if (newRoute === 'darts501' && currentGame !== 'darts501') {
-        setCurrentGame('darts501');
-      } else if (newRoute === 'cricket' && currentGame !== 'cricket') {
-        setCurrentGame('cricket');
-      } else if (newRoute === 'limbo' && currentGame !== 'limbo') {
-        setCurrentGame('limbo');
-      } else if (newRoute === '' && currentGame !== null) {
-        resetGame();
-      }
-    };
-
+    const handleHashChange = () => setRoute(getRouteFromHash());
     window.addEventListener('hashchange', handleHashChange);
-    
-    // Check on mount
-    handleHashChange();
-
     return () => window.removeEventListener('hashchange', handleHashChange);
-  }, [currentGame, players, initializeGame, setCurrentGame, resetGame]);
+  }, []);
 
   useEffect(() => {
     // Listen for hits from smartphone (if desktop is open)
@@ -102,79 +73,14 @@ function App() {
   }, [recordHit]);
 
   // Handy-Kamera-Seite (wird per QR-Code geoeffnet)
-  if (isMobileCamera) {
-    return <PhoneCamera />;
-  }
+  if (route === 'camera') return <PhoneCamera />;
 
   // Desktop-Empfaenger (zeigt QR, empfaengt Stream, fuehrt Detection aus)
-  if (isConnect) {
-    return <DesktopReceiver />;
-  }
+  if (route === 'connect') return <DesktopReceiver />;
 
-  // Show player setup if no players
-  if (players.length === 0) {
-    return <PlayerSetup />;
-  }
-
-  // Show game menu if no game selected
-  if (!currentGame) {
-    return <GameMenu />;
-  }
-
-  // Render selected game
-  if (currentGame === 'killer') {
-    // Show setup screen if game not initialized yet
-    if (!gameState) {
-      return (
-        <KillerSetup 
-          onStart={() => initializeGame('killer', players)}
-          onBack={() => navigateToMenu()}
-        />
-      );
-    }
-    return <KillerGame />;
-  }
-
-  if (currentGame === 'darts501') {
-    // Show setup screen if game not initialized yet
-    if (!gameState) {
-      return (
-        <Darts501Setup 
-          onStart={(options) => initializeDarts501(players, options)}
-          onBack={() => navigateToMenu()}
-        />
-      );
-    }
-    return <Darts501Game />;
-  }
-
-  if (currentGame === 'cricket') {
-    // Show setup screen if game not initialized yet
-    if (!gameState) {
-      return (
-        <CricketSetup 
-          onStart={() => initializeCricket(players)}
-          onBack={() => navigateToMenu()}
-        />
-      );
-    }
-    return <CricketGame />;
-  }
-
-  if (currentGame === 'limbo') {
-    // Show setup screen if game not initialized yet
-    if (!gameState) {
-      return (
-        <LimboSetup 
-          onStart={(startLimit, lives) => initializeLimbo(players, startLimit, lives)}
-          onBack={() => navigateToMenu()}
-        />
-      );
-    }
-    return <LimboGame />;
-  }
-
-  return <div>Game not found</div>;
+  if (!hasPlayers || route === 'players') return <PlayerSetup />;
+  if (isGameType(route)) return <GameScreen key={route} type={route} />;
+  return <GameMenu />;
 }
 
 export default App;
