@@ -1,5 +1,6 @@
 import { Heart, Skull, Target, TrendingDown } from 'lucide-react';
 import DartInput from '../../components/DartInput';
+import CameraPlayButton from '../../components/CameraPlayButton';
 import GameHeader, { Badge } from '../../components/GameHeader';
 import GameOverModal from '../../components/GameOverModal';
 import EventBanner from '../../components/EventBanner';
@@ -39,6 +40,7 @@ function LimboGame({ state }: { state: LimboGameState }) {
           <Badge className="bg-purple-600/50 text-purple-200">Wie tief kommst du?</Badge>
         </GameHeader>
         <EventBanner event={state.lastEvent} />
+        <CameraPlayButton />
 
         <div className="bg-gradient-to-r from-red-700 to-orange-700 rounded-2xl p-6 mb-4 text-center">
           <div className="flex items-center justify-center gap-2 text-red-200 text-sm mb-1">

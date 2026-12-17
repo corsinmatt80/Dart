@@ -3,12 +3,13 @@ import { Play, Settings2, Tags } from 'lucide-react';
 import DartInput from '../components/DartInput';
 import EventBanner from '../components/EventBanner';
 import GameOverModal from '../components/GameOverModal';
-import { Darts501GameState } from '../games/darts501/logic';
+import { Leaderboard } from '../games/cricket/CricketGame';
+import { GameState, logicFor } from '../games/logic';
 import { HitData, normalizeHit } from '../games/types';
 import { useGameActions } from '../hooks/useGameActions';
 import { useSound } from '../hooks/useSound';
 import { useSpeak } from '../hooks/useSpeak';
-import { navigateTo } from '../lib/navigation';
+import { navigateTo, navigateToMenu } from '../lib/navigation';
 import { useAppStore } from '../store/appStore';
 import { boardBounds, hitAt, hitLabel, wireDistance } from '../vision/board';
 import { Calibration } from '../vision/calibrate';
@@ -18,8 +19,9 @@ import type { Box } from '../vision/findTip';
 import type { BoardEvent } from '../vision/throwTracker';
 import type { TrackerRequest } from '../vision/tracker.worker';
 import { grabCrop, grabGray, zoneMask } from './frames';
+import CameraScore from './CameraScore';
 import ShareThrows from './ShareThrows';
-import { Turn, addDart, correctDart, isOver, newTurn, pull, removeDart } from './turn';
+import { Turn, addDart, correctDart, isOver, newTurn, pull, removeDart, startTurn } from './turn';
 import { CameraInfo, useWakeLock } from './useCamera';
 import { ON_MAC, Shot, useGameRecorder } from './useGameRecorder';
 
@@ -43,15 +45,15 @@ interface PlayPanelProps {
 
 function PlayPanel(props: PlayPanelProps) {
   const state = useAppStore((s) => s.gameState);
-  if (state?.type !== 'darts501') {
+  if (!state) {
     return (
       <div className="rounded-xl bg-white/10 p-5 text-center text-white">
-        <p className="mb-4">Starte zuerst ein 501-Spiel, dann geht es hier mit der Kamera weiter.</p>
+        <p className="mb-4">Starte zuerst ein Spiel, dann geht es hier mit der Kamera weiter.</p>
         <button
-          onClick={() => navigateTo('darts501')}
+          onClick={navigateToMenu}
           className="w-full rounded-lg bg-green-600 px-4 py-4 text-lg font-bold"
         >
-          501 einrichten
+          Spiel auswählen
         </button>
       </div>
     );
@@ -66,7 +68,7 @@ function CameraGame({
   onMove,
   onRecalibrate,
   state,
-}: PlayPanelProps & { state: Darts501GameState }) {
+}: PlayPanelProps & { state: GameState }) {
   const { throwDart } = useGameActions();
   const { playSound } = useSound();
   const { speak } = useSpeak();
@@ -244,10 +246,8 @@ function CameraGame({
     finishEdit(index < 0 ? addDart(turnRef.current, hit, false) : correctDart(turnRef.current, index, hit));
   };
 
-  const active = state.players[state.currentPlayerIndex];
   const thrower = state.players[turn.player];
   const over = isOver(turn);
-  const others = state.players.filter((p) => p.id !== active.id);
   const message = !prepared
     ? '⏳ Board merken …'
     : lost
@@ -270,8 +270,9 @@ function CameraGame({
         <button
           onClick={() => {
             playSound('turn'); // schaltet auf iOS Ton und Sprache frei
-            speak(`${active.name} beginnt`);
-            setTurn(newTurn());
+            const first = startTurn();
+            speak(`${state.players[first.player].name} ist dran`);
+            setTurn(first);
             begin();
             setRunning(true);
           }}
@@ -299,11 +300,7 @@ function CameraGame({
       )}
       <EventBanner event={state.lastEvent} />
 
-      <div className="rounded-2xl bg-gradient-to-r from-blue-600 to-purple-600 p-4 text-center">
-        <p className="break-words text-3xl font-black text-yellow-200">{active.name}</p>
-        <p className="text-[min(42vw,38vh)] font-black leading-none tabular-nums">{active.score}</p>
-        {!active.hasStarted && <p className="text-xl font-bold text-yellow-300">Double zum Starten</p>}
-      </div>
+      <CameraScore state={state} />
 
       <div>
         {turn.darts.length > 0 && thrower && (
@@ -332,15 +329,6 @@ function CameraGame({
           })}
         </div>
       </div>
-
-      <ul className="grid grid-cols-2 gap-2">
-        {others.map((p) => (
-          <li key={p.id} className="flex min-w-0 items-baseline justify-between gap-2 rounded-xl bg-white/10 p-3">
-            <span className="truncate">{p.name}</span>
-            <b className="text-2xl">{p.score}</b>
-          </li>
-        ))}
-      </ul>
 
       <div className="grid grid-cols-2 gap-2">
         <button
@@ -416,9 +404,15 @@ function CameraGame({
 
       {editing === null && (
         <GameOverModal state={state}>
-          <button onClick={startNewLeg} className="mb-2 w-full rounded-xl bg-blue-600 px-6 py-3 font-bold text-white">
-            🎯 Neues Leg starten
-          </button>
+          {state.type === 'cricket' && <Leaderboard state={state} />}
+          {logicFor(state).nextLeg && (
+            <button
+              onClick={startNewLeg}
+              className="mb-2 w-full rounded-xl bg-blue-600 px-6 py-3 font-bold text-white"
+            >
+              🎯 Neues Leg starten
+            </button>
+          )}
           <button
             onClick={() => setEditing(turn.darts.map((d) => d.counted).lastIndexOf(true))}
             className="mb-2 w-full rounded-xl bg-white/20 px-6 py-3 font-bold text-white"

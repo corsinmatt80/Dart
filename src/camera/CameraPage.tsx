@@ -1,5 +1,7 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { ArrowLeft, Camera } from 'lucide-react';
+import { gameRegistry } from '../games/registry';
+import { useAppStore } from '../store/appStore';
 import { navigateToMenu } from '../lib/navigation';
 import { Calibration } from '../vision/calibrate';
 import { CalibrationClient } from '../vision/calibrationClient';
@@ -13,6 +15,7 @@ const RecorderPanel = import.meta.env.DEV ? lazy(() => import('./RecorderPanel')
 /** Kamera aufstellen und Board ausrichten, danach Testwürfe aufnehmen oder spielen. */
 function CameraPage({ mode }: { mode: 'aufnehmen' | 'spielen' }) {
   const { videoRef, status, error, info, devices, start } = useCamera();
+  const game = useAppStore((s) => s.gameState?.type);
   const [client, setClient] = useState<CalibrationClient | null>(null);
   const [overlay, setOverlay] = useState<SVGSVGElement | null>(null);
   const [calibration, setCalibration] = useState<Calibration | null>(null);
@@ -35,6 +38,13 @@ function CameraPage({ mode }: { mode: 'aufnehmen' | 'spielen' }) {
   const showVideo = status === 'startet' || status === 'bereit';
   const playing = mode === 'spielen' && !calibrating;
   const ready = status === 'bereit' && info && client;
+  const title = !ready
+    ? 'Kamera'
+    : calibrating
+      ? '1. Board ausrichten'
+      : mode === 'aufnehmen'
+        ? '2. Testwürfe aufnehmen'
+        : `${game ? gameRegistry[game].title : 'Spielen'} mit Kamera`;
 
   return (
     <div className="min-h-screen bg-dark p-4">
@@ -48,7 +58,7 @@ function CameraPage({ mode }: { mode: 'aufnehmen' | 'spielen' }) {
             <ArrowLeft size={20} />
           </button>
           <h1 className="text-xl font-bold text-accent">
-            {!ready ? 'Kamera' : calibrating ? '1. Board ausrichten' : mode === 'spielen' ? '501 mit Kamera' : '2. Testwürfe aufnehmen'}
+            {title}
           </h1>
         </div>
 

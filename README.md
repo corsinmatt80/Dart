@@ -32,9 +32,11 @@ Die automatische Erkennung ist im Aufbau und nur im Entwicklungsserver sichtbar.
    dann `http://localhost:5173/Dart/#/aufnahmen`). Der gelbe Kreis zeigt, was die Automatik findet.
    „Stimmt genau“ nur drücken, wenn er wirklich auf dem Einstich sitzt, sonst selbst antippen.
 
-**501 mit Kamera (Testversion, auch auf der veröffentlichten Seite):** Spieler und 501 wie gewohnt einrichten, dann im Spiel auf „Mit der Kamera
-dieses Handys spielen“ tippen. Vor dem Start muss das Board leer sein. Gelbe Felder stecken nah am
-Draht oder waren verdeckt: antippen und bei Bedarf korrigieren. Lokal wird jeder Wurf samt Korrektur
+**Spielen mit Kamera (alle vier Spiele, Testversion, auch auf der veröffentlichten Seite):**
+Spieler und Spiel wie gewohnt einrichten, dann im Spiel auf „Mit der Kamera dieses Handys spielen“
+tippen. Vor dem Start muss das Board leer sein. Nach dem Ziehen ist der Nächste dran; nicht gesehene
+Darts zählen als daneben (bei Limbo 25 Punkte, deshalb gelb). Gelbe Felder stecken nah am Draht oder
+waren verdeckt: antippen und bei Bedarf korrigieren. Lokal wird jeder Wurf samt Korrektur
 gespeichert und lässt sich danach über „Würfe prüfen“ bestätigen.
 
 **Geteilte Würfe:** Auf der veröffentlichten Seite bleiben die Bilder auf dem Handy. Über „Würfe

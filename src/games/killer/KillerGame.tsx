@@ -1,5 +1,6 @@
 import ThrowInput from '../../components/ThrowInput';
 import ScoreBoard from '../../components/ScoreBoard';
+import CameraPlayButton from '../../components/CameraPlayButton';
 import GameHeader from '../../components/GameHeader';
 import GameOverModal from '../../components/GameOverModal';
 import EventBanner from '../../components/EventBanner';
@@ -18,6 +19,7 @@ function KillerGame({ state }: { state: KillerGameState }) {
       <div className="max-w-7xl mx-auto">
         <GameHeader title="💀 Killer" titleClassName="text-red-400" />
         <EventBanner event={state.lastEvent} />
+        <CameraPlayButton />
 
         <div className="grid lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2">

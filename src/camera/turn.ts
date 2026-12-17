@@ -1,4 +1,5 @@
-import { HitData, normalizeHit } from '../games/types';
+import { logicFor } from '../games/logic';
+import { DARTS_PER_TURN, HitData, normalizeHit } from '../games/types';
 import { useAppStore } from '../store/appStore';
 
 export interface TurnDart {
@@ -36,7 +37,23 @@ export function newTurn(waiting = false): Turn {
 /** Drei Darts, Bust oder gewonnen: weitere Darts zählen erst nach dem Ziehen. */
 export function isOver(turn: Turn): boolean {
   const state = game();
-  return !state || state.gamePhase !== 'playing' || state.currentPlayerIndex !== turn.player;
+  if (!state || state.gamePhase !== 'playing' || state.currentPlayerIndex !== turn.player) return true;
+  // Killer wechselt nicht von selbst zum nächsten Spieler
+  return state.players[turn.player].shots >= DARTS_PER_TURN;
+}
+
+/** Nur Killer: der Zug endet erst mit dem Ziehen. */
+function finishTurn(player: number) {
+  const state = game();
+  if (state?.gamePhase === 'playing' && state.currentPlayerIndex === player && logicFor(state).endTurn)
+    useAppStore.getState().endTurn();
+}
+
+/** Beim Start ist das Board leer: ein schon fertig geworfener Zug ist damit vorbei. */
+export function startTurn(): Turn {
+  const turn = newTurn();
+  if (isOver(turn)) finishTurn(turn.player);
+  return newTurn();
 }
 
 export function addDart(
@@ -57,10 +74,13 @@ export function pull(turn: Turn): Turn {
   if (turn.pulled) return turn;
   if (turn.waiting) return newTurn();
   const darts = [...turn.darts];
+  // Bei Limbo kostet ein Fehlwurf 25 Punkte: lieber nachsehen lassen
+  const unsure = game()?.type === 'limbo';
   while (!isOver({ ...turn, darts })) {
     silent(MISS);
-    darts.push({ hit: MISS, unsure: false, filled: true, counted: true });
+    darts.push({ hit: MISS, unsure, filled: true, counted: true });
   }
+  finishTurn(turn.player);
   return { ...turn, darts, pulled: true };
 }
 

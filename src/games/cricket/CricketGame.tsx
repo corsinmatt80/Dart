@@ -1,3 +1,4 @@
+import CameraPlayButton from '../../components/CameraPlayButton';
 import GameHeader, { Badge } from '../../components/GameHeader';
 import GameOverModal from '../../components/GameOverModal';
 import BackToMenuButton from '../../components/BackToMenuButton';
@@ -48,7 +49,7 @@ const RANK_STYLES = [
 ];
 const DEFAULT_RANK_STYLE = { row: 'bg-white/5 border-white/10', rank: 'text-gray-500' };
 
-function Leaderboard({ state }: { state: CricketGameState }) {
+export function Leaderboard({ state }: { state: CricketGameState }) {
   return (
     <div className="space-y-2 mb-6">
       {rankPlayers(state).map((player, idx) => {
@@ -94,6 +95,7 @@ function CricketGame({ state }: { state: CricketGameState }) {
             Runde {state.round}/{state.maxRounds}
           </Badge>
         </GameHeader>
+        <CameraPlayButton />
 
         <div className="bg-gradient-to-r from-blue-600 to-purple-600 rounded-xl p-4 mb-4 flex justify-between items-center gap-4">
           <div className="min-w-0">
