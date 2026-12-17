@@ -1,11 +1,12 @@
 import { MouseEvent, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ChevronLeft, ChevronRight, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, FolderOpen, ZoomIn, ZoomOut } from 'lucide-react';
 import { DARTBOARD_ORDER, HitData, normalizeHit } from '../games/types';
 import { navigateTo } from '../lib/navigation';
 import { RADII, boardBounds, hitAt, hitLabel, wireDistance } from '../vision/board';
 import { TipResult, findTip } from '../vision/findTip';
 import { Point, apply, invert } from '../vision/homography';
 import BoardOverlay from './BoardOverlay';
+import { importGames } from './importGames';
 import { loadPixels } from './frames';
 import { Label, Recording, imageUrl, listRecordings, saveRecording } from './recordings';
 
@@ -40,7 +41,7 @@ function LabelPage() {
   const [error, setError] = useState('');
   const [index, setIndex] = useState(0);
 
-  useEffect(() => {
+  const load = () =>
     listRecordings()
       .then((all) => {
         const changes = all.filter((r) => r.kind !== 'start');
@@ -49,7 +50,22 @@ function LabelPage() {
         setIndex(open < 0 ? 0 : open);
       })
       .catch((err) => setError(String(err.message ?? err)));
-  }, []);
+  useEffect(() => void load(), []);
+
+  const [imported, setImported] = useState('');
+  const openShared = async (files: FileList | null) => {
+    if (!files?.length) return;
+    setError('');
+    setImported('Wird geöffnet …');
+    try {
+      const { added, known } = await importGames([...files]);
+      setImported(`${added} neue Bilder geöffnet${known ? `, ${known} waren schon da` : ''}.`);
+      await load();
+    } catch (err) {
+      setImported('');
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
 
   const item = items?.[index];
   const done = items?.filter((r) => r.label).length ?? 0;
@@ -92,6 +108,24 @@ function LabelPage() {
             </span>
           )}
         </div>
+        <label className="mb-3 flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-white/10 px-3 py-2 text-sm focus-within:ring-2">
+          <FolderOpen size={18} /> Geteilte Würfe öffnen
+          <input
+            type="file"
+            multiple
+            accept=".zip,.jpg,.json"
+            className="sr-only"
+            onChange={(e) => {
+              const input = e.currentTarget;
+              void openShared(input.files).finally(() => (input.value = ''));
+            }}
+          />
+        </label>
+        {imported && (
+          <p role="status" className="mb-3 text-sm text-green-300">
+            {imported}
+          </p>
+        )}
         {darts.length > 0 && (
           <p className="mb-3 text-sm text-gray-300">
             Feld aus der Spitze richtig berechnet: {correct} von {darts.length}
@@ -166,10 +200,10 @@ function GameNote({ game, onSave }: { game: NonNullable<Recording['game']>; onSa
             ? hitLabel(game.hit)
             : { dart: '', unklar: 'Dart unklar', gezogen: 'Darts gezogen', nichts: 'kein neuer Dart', verloren: 'Board nicht gefunden' }[game.event]}
         </b>
-        {game.corrected === 'kein Dart' && ', von dir entfernt'}
+        {game.corrected === 'kein Dart' && ', im Spiel entfernt'}
         {game.corrected && game.corrected !== 'kein Dart' && (
           <>
-            , von dir korrigiert auf <b>{hitLabel(game.corrected)}</b>. Tippe noch auf den Einstich.
+            , dort korrigiert auf <b>{hitLabel(game.corrected)}</b>. Tippe noch auf den Einstich.
           </>
         )}
       </p>

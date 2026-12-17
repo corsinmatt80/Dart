@@ -18,9 +18,10 @@ import type { Box } from '../vision/findTip';
 import type { BoardEvent } from '../vision/throwTracker';
 import type { TrackerRequest } from '../vision/tracker.worker';
 import { grabCrop, grabGray, zoneMask } from './frames';
+import ShareThrows from './ShareThrows';
 import { Turn, addDart, correctDart, isOver, newTurn, pull, removeDart } from './turn';
 import { CameraInfo, useWakeLock } from './useCamera';
-import { CAN_RECORD, Shot, useGameRecorder } from './useGameRecorder';
+import { ON_MAC, Shot, useGameRecorder } from './useGameRecorder';
 
 const SAMPLE_MS = 120;
 const GRAY_SIZE = 240;
@@ -83,7 +84,7 @@ function CameraGame({
     setTurnState(next);
   }, []);
   useWakeLock(running);
-  const { begin, save, correct, saved, waiting, error: saveError } = useGameRecorder(info);
+  const { begin, save, correct, saved, waiting, error: saveError, stored } = useGameRecorder(info);
 
   // Ausschnitt und Startlage bleiben für die Dauer des Spiels fest; ein
   // verrutschtes Handy gleicht der Tracker selbst aus
@@ -179,8 +180,8 @@ function CameraGame({
       const change = final
         ? box
         : { x: box.x * width, y: box.y * height, width: box.width * width, height: box.height * height };
-      const blob = CAN_RECORD ? jpeg() : Promise.reject(new Error('nur lokal'));
-      blob.catch(() => {});
+      const blob = jpeg();
+      blob.catch(() => {}); // wird gemeldet, falls das Bild gespeichert werden soll
       shots.push({ shot: { image: blob, width, height, H: startH, change }, final });
       send({ image: plain(image), change, final });
     };
@@ -197,10 +198,8 @@ function CameraGame({
         const H = normalize(
           multiply(scaling(scale), multiply(translation(-rect.x, -rect.y), start.current.H))
         );
-        if (CAN_RECORD) {
-          const { width, height } = crop.image;
-          save({ image: crop.jpeg(), width, height, H, change: null }, null, null);
-        }
+        const { width, height } = crop.image;
+        save({ image: crop.jpeg(), width, height, H, change: null }, null, null);
         startH = H;
         send({ image: plain(crop.image), H });
         setPrepared(true);
@@ -283,6 +282,7 @@ function CameraGame({
         <button onClick={onRecalibrate} className="w-full rounded-lg bg-white/20 px-3 py-3 font-bold">
           Neu ausrichten
         </button>
+        {!ON_MAC && <ShareThrows saved={stored} />}
       </div>
     );
   }
@@ -365,7 +365,7 @@ function CameraGame({
         </button>
       </div>
 
-      {CAN_RECORD && (
+      {ON_MAC ? (
         <div className="rounded-xl bg-white/10 p-3 text-center text-sm text-gray-300">
           <p role="status">
             {saved} Bilder auf dem Mac{waiting > 0 && `, ${waiting} warten`}
@@ -379,6 +379,8 @@ function CameraGame({
             <Tags size={18} /> Würfe prüfen
           </button>
         </div>
+      ) : (
+        <ShareThrows saved={stored} />
       )}
 
       {editing !== null && (
@@ -423,7 +425,7 @@ function CameraGame({
           >
             Letzten Dart korrigieren
           </button>
-          {CAN_RECORD && (
+          {ON_MAC ? (
             <button
               onClick={() => navigateTo('aufnahmen')}
               disabled={waiting > 0 || saved === 0}
@@ -431,6 +433,10 @@ function CameraGame({
             >
               Würfe prüfen
             </button>
+          ) : (
+            <div className="mb-2">
+              <ShareThrows saved={stored} />
+            </div>
           )}
         </GameOverModal>
       )}

@@ -37,6 +37,9 @@ dieses Handys spielen“ tippen. Vor dem Start muss das Board leer sein. Gelbe F
 Draht oder waren verdeckt: antippen und bei Bedarf korrigieren. Lokal wird jeder Wurf samt Korrektur
 gespeichert und lässt sich danach über „Würfe prüfen“ bestätigen.
 
+**Geteilte Würfe:** Auf der veröffentlichten Seite bleiben die Bilder auf dem Handy. Über „Würfe
+teilen“ entsteht eine ZIP-Datei; am Mac unter `#/aufnahmen` mit „Geteilte Würfe öffnen“ einlesen.
+
 `training-data/` ist von Git ausgeschlossen, weil darauf Privates zu sehen sein kann.
 
 ## Aufbau

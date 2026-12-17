@@ -1,14 +1,18 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { HitData } from '../games/types';
 import { Mat3 } from '../vision/homography';
 import { Box } from '../vision/findTip';
 import type { BoardEvent } from '../vision/throwTracker';
+import { storeRecording, tidy } from './gameStore';
 import { Recording, newSession, recordingId } from './recordings';
 import { CameraInfo } from './useCamera';
 import { useUploads } from './useUploads';
 
-/** Gespeichert wird nur lokal: die veröffentlichte Seite hat keinen Mac dahinter. */
-export const CAN_RECORD = import.meta.env.DEV;
+/**
+ * Im Entwicklungsserver gehen die Bilder an den Mac. Die veröffentlichte Seite
+ * hat keinen Mac dahinter: dort bleiben sie auf dem Handy, bis man sie teilt.
+ */
+export const ON_MAC = import.meta.env.DEV;
 
 export interface Shot {
   image: Promise<Blob>;
@@ -20,19 +24,41 @@ export interface Shot {
 
 /** Speichert beim Spielen jedes ausgewertete Bild samt Ergebnis fürs Review. */
 export function useGameRecorder(info: CameraInfo) {
-  const { add, saved, waiting, error } = useUploads();
+  const uploads = useUploads();
+  const { add: upload } = uploads;
+  const [stored, setStored] = useState(0);
+  // Der Reihe nach, damit eine Korrektur nie vor ihrem Bild ankommt
+  const writing = useRef(Promise.resolve());
+  const add = useCallback(
+    (recording: Recording, image?: Blob) => {
+      if (ON_MAC) {
+        upload(recording, image);
+        return;
+      }
+      writing.current = writing.current
+        .then(() => storeRecording(recording, image))
+        .then(() => setStored((n) => n + 1))
+        .catch((err) => console.error('Wurf nicht gespeichert:', err));
+    },
+    [upload]
+  );
   const session = useRef({ name: '', count: 0, last: null as string | null });
   const records = useRef(new Map<string, Recording>());
 
   const begin = useCallback(() => {
-    session.current = { name: newSession(), count: 0, last: null };
+    // Online können mehrere Leute zur selben Sekunde starten
+    const suffix = ON_MAC ? '' : `_${Math.random().toString(36).slice(2, 8)}`;
+    session.current = { name: newSession() + suffix, count: 0, last: null };
     records.current.clear();
+    if (!ON_MAC)
+      writing.current = writing.current
+        .then(tidy)
+        .catch((err) => console.error('Alte Würfe nicht gelöscht:', err));
   }, []);
 
   /** Gibt die Kennung zurück, unter der sich das Ergebnis später korrigieren lässt. */
   const save = useCallback(
-    (shot: Shot, event: BoardEvent | null, hit: HitData | null): string | undefined => {
-      if (!CAN_RECORD) return undefined;
+    (shot: Shot, event: BoardEvent | null, hit: HitData | null): string => {
       const s = session.current;
       const id = recordingId(++s.count);
       const recording: Recording = {
@@ -82,5 +108,6 @@ export function useGameRecorder(info: CameraInfo) {
     [add]
   );
 
-  return { begin, save, correct, saved, waiting, error };
+  const { saved, waiting, error } = uploads;
+  return { begin, save, correct, saved, waiting, error, stored };
 }
