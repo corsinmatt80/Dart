@@ -3,7 +3,7 @@ import jpeg from 'jpeg-js';
 import { describe, expect, it } from 'vitest';
 import { hitAt, hitLabel, polar, viewQuality, wireDistance } from './board';
 import { MIN_CONFIDENCE, RgbaImage, findBoard, refineCalibration, turnTo, upDirection } from './calibrate';
-import { ChangeDetector, GrayImage } from './changeDetector';
+import { ChangeDetector, GrayImage, PullWatcher } from './changeDetector';
 import { dartDirection, findTip } from './findTip';
 import { ThrowTracker } from './throwTracker';
 import { Mat3, apply, fromFourPoints, invert, multiply, rotation, translation } from './homography';
@@ -203,6 +203,18 @@ describe('ChangeDetector', () => {
     expect(run(detector, [[scene(), 1500], [scene([person]), 2000]])).toHaveLength(0);
     expect(detector.state).toBe('verdeckt');
     expect(run(detector, [[scene([dart]), 1500]])).toHaveLength(1);
+  });
+
+  it('merkt sofort, wenn der letzte Dart gezogen ist', () => {
+    const other: typeof dart = [120, 60, 5, 25];
+    const watcher = new PullWatcher();
+    const push = (image: GrayImage, calm = false) => watcher.push(image, calm);
+    push(scene(), true);
+    expect([push(scene()), push(scene())]).toEqual([false, false]); // noch kein Dart geworfen
+    watcher.arm();
+    const busy = [scene([dart, other]), scene([dart, person]), scene([dart]), scene([dart]), scene([person])];
+    expect(busy.map((s) => push(s))).not.toContain(true);
+    expect([push(scene()), push(scene()), push(scene())]).toEqual([false, true, false]);
   });
 
   it('ignoriert gleichmässige Helligkeitsänderungen', () => {

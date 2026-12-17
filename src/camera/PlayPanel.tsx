@@ -16,14 +16,14 @@ import { navigateTo, navigateToMenu } from '../lib/navigation';
 import { useAppStore } from '../store/appStore';
 import { boardBounds, hitAt, hitLabel, wireDistance } from '../vision/board';
 import { Calibration } from '../vision/calibrate';
-import { ChangeDetector, ChangeState } from '../vision/changeDetector';
+import { ChangeDetector, ChangeState, PullWatcher } from '../vision/changeDetector';
 import { apply, invert, multiply, normalize, scaling, translation } from '../vision/homography';
 import type { Box } from '../vision/findTip';
 import type { BoardEvent } from '../vision/throwTracker';
 import type { TrackerRequest } from '../vision/tracker.worker';
 import { grabCrop, grabGray, zoneMask } from './frames';
 import ShareThrows from './ShareThrows';
-import { Turn, addDart, correctDart, isOver, newTurn, pull, removeDart, startTurn } from './turn';
+import { Turn, TurnDart, addDart, correctDart, isOver, newTurn, pull, removeDart, shownState, startTurn } from './turn';
 import { CameraInfo, useWakeLock } from './useCamera';
 import { ON_MAC, Shot, useGameRecorder } from './useGameRecorder';
 
@@ -31,7 +31,9 @@ const SAMPLE_MS = 120;
 const GRAY_SIZE = 240;
 /** So lange nach einem unklaren Bild folgt der zweite Blick. */
 const SECOND_LOOK_MS = 1200;
-const MAX_LOOKS = 3;
+/** Vielleicht war nur noch eine Hand im Bild: da lohnt es sich, früher nachzusehen. */
+const LOOK_AGAIN_MS = 500;
+const MAX_LOOKS = 4;
 const MARGIN_MM = 60;
 /** Näher am Draht lohnt sich ein Blick aufs Board. */
 const CLOSE_MM = 2;
@@ -72,6 +74,9 @@ function CameraGame({
   const { playSound } = useSound();
   const { speak } = useSpeak();
   const startNewLeg = useAppStore((s) => s.startNewLeg);
+  const before = useAppStore((s) => s.history[s.history.length - 1]);
+  const handlers = useRef({ throwDart, speak, onMove });
+  handlers.current = { throwDart, speak, onMove };
   const [running, setRunning] = useState(false);
   const [boardState, setBoardState] = useState<ChangeState>('bewegung');
   const [prepared, setPrepared] = useState(false);
@@ -79,12 +84,23 @@ function CameraGame({
   /** Welcher Dart gerade korrigiert wird; -1 = einen fehlenden ergänzen */
   const [editing, setEditing] = useState<number | null>(null);
   const [menu, setMenu] = useState(false);
+  /** Darts des vorigen Spielers ansehen */
+  const [reviewing, setReviewing] = useState(false);
   const [turn, setTurnState] = useState<Turn>(() => newTurn());
   const turnRef = useRef(turn);
   const setTurn = useCallback((next: Turn) => {
     turnRef.current = next;
     setTurnState(next);
   }, []);
+  /** Darts sind gezogen: sofort den Nächsten zeigen und ansagen. */
+  const nextPlayer = useCallback(() => {
+    const next = pull(turnRef.current);
+    if (next === turnRef.current) return;
+    setTurn(next);
+    const { gameState } = useAppStore.getState();
+    if (gameState?.gamePhase === 'playing')
+      handlers.current.speak(`${gameState.players[gameState.currentPlayerIndex].name} ist dran`);
+  }, [setTurn]);
   useWakeLock(running);
   const { begin, save, correct, saved, waiting, error: saveError, stored } = useGameRecorder(info);
 
@@ -95,9 +111,6 @@ function CameraGame({
     () => boardBounds(start.current.H, info.width, info.height, MARGIN_MM),
     [info.width, info.height]
   );
-
-  const handlers = useRef({ throwDart, speak, onMove });
-  handlers.current = { throwDart, speak, onMove };
 
   const handle = useCallback(
     (event: BoardEvent, scale: number, shot: Shot, final: boolean) => {
@@ -117,16 +130,9 @@ function CameraGame({
         H: normalize(multiply(translation(rect.x, rect.y), multiply(scaling(1 / scale), event.H))),
       });
 
-      const nextPlayer = () => {
-        const { gameState } = useAppStore.getState();
-        if (gameState?.gamePhase === 'playing')
-          speak(`${gameState.players[gameState.currentPlayerIndex].name} ist dran`);
-      };
+      if (event.type === 'gezogen') nextPlayer();
       let next = turnRef.current;
-      if (event.type === 'gezogen') {
-        next = pull(next);
-        nextPlayer();
-      } else if (event.type === 'dart') {
+      if (event.type === 'dart') {
         if (event.gezogen) next = pull(next);
         next = addDart(next, hitAt(p!), wireDistance(p!) < CLOSE_MM, throwDart, recording);
       } else if (event.type === 'unklar' && final) {
@@ -135,13 +141,15 @@ function CameraGame({
       }
       if (next !== turnRef.current) setTurn(next);
     },
-    [rect, save, setTurn]
+    [rect, save, setTurn, nextPlayer]
   );
 
   useEffect(() => {
     if (!running) return;
     const worker = new Worker(new URL('../vision/tracker.worker.ts', import.meta.url), { type: 'module' });
-    const detector = new ChangeDetector(undefined, zoneMask(start.current.H, rect, GRAY_SIZE));
+    const zone = zoneMask(start.current.H, rect, GRAY_SIZE);
+    const detector = new ChangeDetector(undefined, zone);
+    const watcher = new PullWatcher(zone);
     let scale = 1;
     let first = true;
     let startH = start.current.H;
@@ -152,6 +160,8 @@ function CameraGame({
     worker.onmessage = ({ data }: MessageEvent<BoardEvent>) => {
       const { shot, final } = shots.shift()!;
       handle(data, scale, shot, final);
+      if (data.type === 'dart') watcher.arm();
+      if (data.type === 'gezogen') watcher.reset();
       looks = final ? looks + 1 : 0;
       const settled = data.type === 'dart' || data.type === 'gezogen' || (final && data.type === 'unklar');
       if (settled || shots.length || looks >= MAX_LOOKS) return;
@@ -159,7 +169,7 @@ function CameraGame({
         if (detector.state === 'ruhig') look(shot.change!, true);
         else secondLook = window.setTimeout(again, SAMPLE_MS);
       };
-      secondLook = window.setTimeout(again, SECOND_LOOK_MS * 2 ** looks);
+      secondLook = window.setTimeout(again, (data.type === 'unklar' ? SECOND_LOOK_MS : LOOK_AGAIN_MS) * 2 ** looks);
     };
     worker.onerror = (e) => {
       shots.shift();
@@ -193,7 +203,10 @@ function CameraGame({
       // iOS hält das Bild an, wenn man kurz die App wechselt
       if (video?.paused) void video.play().catch(() => {});
       if (!video?.videoWidth || video.paused) return;
-      const change = detector.push(grabGray(video, rect, GRAY_SIZE), performance.now());
+      const gray = grabGray(video, rect, GRAY_SIZE);
+      const change = detector.push(gray, performance.now());
+      // Wird gerade noch ein Dart ausgewertet, gehört er zu dieser Aufnahme
+      if (!shots.length && watcher.push(gray, detector.state === 'ruhig')) nextPlayer();
       setBoardState(detector.state);
       if (first && detector.state === 'ruhig') {
         first = false;
@@ -217,7 +230,7 @@ function CameraGame({
       worker.terminate();
       setPrepared(false);
     };
-  }, [running, rect, handle, save, videoRef]);
+  }, [running, rect, handle, nextPlayer, save, videoRef]);
 
   // Neues Leg, „Nochmal spielen“ oder „Wurf zurücknehmen“ im Gewinner-Fenster
   const wasEnded = useRef(state.gamePhase === 'ended');
@@ -248,14 +261,20 @@ function CameraGame({
     finishEdit(index < 0 ? addDart(turnRef.current, hit, false) : correctDart(turnRef.current, index, hit));
   };
 
+  const shown = shownState(state, turn, before);
   const thrower = state.players[turn.player];
+  const current = state.players[state.currentPlayerIndex];
+  // Nach dem Ziehen gehören die Felder schon dem Nächsten
+  const slots = turn.pulled ? [] : turn.darts;
   const over = isOver(turn);
   const needsPull = turn.waiting || (over && !turn.pulled);
   const status = !prepared
     ? { text: 'Board merken …', className: 'bg-panel' }
     : lost
       ? { text: 'Board nicht gefunden', className: 'bg-stop text-white' }
-      : boardState === 'verdeckt'
+      : turn.pulled
+        ? { text: `${current.name} ist dran`, className: 'bg-go text-white' }
+        : boardState === 'verdeckt'
         ? { text: 'Jemand steht davor', className: 'bg-panel' }
         : needsPull
           ? { text: `Darts ziehen${thrower ? `, ${thrower.name}` : ''}`, className: 'bg-signal text-black' }
@@ -347,29 +366,30 @@ function CameraGame({
         </div>
 
         <div className="portrait:order-3 landscape:mt-auto">
-          <p className="mb-1 truncate text-center text-sm text-muted">
-            {turn.darts.length > 0 && thrower
-              ? `${thrower.name}${state.type === 'darts501' ? `, ${turnPoints} geworfen` : ''}. Falsch? Feld antippen`
-              : 'Deine Darts erscheinen hier'}
-          </p>
+          {turn.pulled && turn.darts.length > 0 ? (
+            <button onClick={() => setReviewing(true)} className="btn mb-1 w-full px-3 text-sm">
+              <span className="truncate">
+                {thrower.name}: {turn.darts.map((d) => hitLabel(d.hit)).join(', ')}
+              </span>
+              <span className={`shrink-0 ${turn.darts.some((d) => d.unsure) ? 'text-signal' : 'text-muted'}`}>
+                {turn.darts.some((d) => d.unsure) ? 'Bitte prüfen' : 'Falsch?'}
+              </span>
+            </button>
+          ) : (
+            <p className="mb-1 truncate text-center text-sm text-muted">
+              {slots.length > 0 && thrower
+                ? `${thrower.name}${state.type === 'darts501' ? `, ${turnPoints} geworfen` : ''}. Falsch? Feld antippen`
+                : 'Deine Darts erscheinen hier'}
+            </p>
+          )}
           <div className="grid grid-cols-3 gap-2">
-            {Array.from({ length: Math.max(3, turn.darts.length) }, (_, i) => {
-              const dart = turn.darts[i];
-              if (!dart) return <div key={i} className="h-[4.5rem] rounded-xl border-2 border-dashed border-line" />;
-              const label = hitLabel(dart.hit);
-              return (
-                <button
-                  key={`${i}-${label}`}
-                  onClick={() => setEditing(i)}
-                  className={`land h-[4.5rem] min-w-0 rounded-xl border font-display font-bold leading-none ${
-                    dart.unsure ? 'border-signal bg-signal text-black' : 'border-line bg-panel'
-                  } ${dart.counted ? '' : 'line-through opacity-50'}`}
-                >
-                  <span className={label === 'Daneben' ? 'text-2xl' : 'text-5xl'}>{label}</span>
-                  {dart.unsure && <span className="block font-sans text-xs font-bold">bitte prüfen</span>}
-                </button>
-              );
-            })}
+            {Array.from({ length: Math.max(3, slots.length) }, (_, i) =>
+              slots[i] ? (
+                <DartSlot key={`${i}-${hitLabel(slots[i].hit)}`} dart={slots[i]} onClick={() => setEditing(i)} />
+              ) : (
+                <div key={i} className="h-[4.5rem] rounded-xl border-2 border-dashed border-line" />
+              )
+            )}
           </div>
         </div>
 
@@ -381,7 +401,7 @@ function CameraGame({
           >
             Dart eintragen
           </button>
-          <button onClick={() => setTurn(pull(turnRef.current))} disabled={turn.pulled} className="btn px-2">
+          <button onClick={nextPlayer} disabled={turn.pulled} className="btn px-2">
             Nächster
           </button>
         </div>
@@ -396,9 +416,10 @@ function CameraGame({
             </button>
           </div>
         )}
-        <EventBanner event={state.lastEvent} />
+        {/* Nach dem Ziehen nur noch, wenn erst die fehlenden Darts dazu geführt haben */}
+        {(!turn.pulled || turn.darts.some((d) => d.filled)) && <EventBanner event={state.lastEvent} />}
         <div className="min-h-0 flex-1">
-          <GameBoard state={state} />
+          <GameBoard state={shown} />
         </div>
       </div>
 
@@ -415,6 +436,23 @@ function CameraGame({
           <button onClick={navigateToMenu} className="btn border-transparent bg-transparent">
             Zurück zum Menü
           </button>
+        </Sheet>
+      )}
+
+      {reviewing && turn.pulled && (
+        <Sheet label={`${thrower.name}: Welcher Dart stimmt nicht?`} onClose={() => setReviewing(false)}>
+          <div className="grid grid-cols-3 gap-2">
+            {turn.darts.map((dart, i) => (
+              <DartSlot
+                key={i}
+                dart={dart}
+                onClick={() => {
+                  setReviewing(false);
+                  setEditing(i);
+                }}
+              />
+            ))}
+          </div>
         </Sheet>
       )}
 
@@ -453,6 +491,22 @@ function CameraGame({
         </GameOverModal>
       )}
     </div>
+  );
+}
+
+/** Ein erkannter Dart; antippen korrigiert ihn. */
+function DartSlot({ dart, onClick }: { dart: TurnDart; onClick: () => void }) {
+  const label = hitLabel(dart.hit);
+  return (
+    <button
+      onClick={onClick}
+      className={`land h-[4.5rem] min-w-0 rounded-xl border font-display font-bold leading-none ${
+        dart.unsure ? 'border-signal bg-signal text-black' : 'border-line bg-panel'
+      } ${dart.counted ? '' : 'line-through opacity-50'}`}
+    >
+      <span className={label === 'Daneben' ? 'text-2xl' : 'text-5xl'}>{label}</span>
+      {dart.unsure && <span className="block font-sans text-xs font-bold">bitte prüfen</span>}
+    </button>
   );
 }
 

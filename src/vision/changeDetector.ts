@@ -85,6 +85,59 @@ export class ChangeDetector {
   }
 }
 
+/** So viel darf das leere Board flimmern (gemessen bis 0,04 %); ein einzelner Dart verändert über 0,4 %. */
+const MAX_EMPTY = CHANGE_DEFAULTS.minChange;
+/** So viele Bilder hintereinander muss das Board leer aussehen. */
+const EMPTY_SAMPLES = 2;
+
+/**
+ * Merkt beim Ziehen sofort, dass das Board wieder leer ist, ohne auf ein ruhiges
+ * Bild zu warten. Ist das Handy verrutscht, meldet er nichts; dann entscheidet der
+ * genauere, langsamere `ThrowTracker`.
+ */
+export class PullWatcher {
+  private empty: Float32Array | null = null;
+  private renew = true;
+  private armed = false;
+  private count = 0;
+
+  constructor(private zone: Uint8Array | null = null) {}
+
+  /** Ein Dart steckt: ab jetzt aufs leere Board warten. */
+  arm() {
+    this.armed = true;
+    this.count = 0;
+  }
+
+  /** Das Board ist sicher leer: das nächste ruhige Bild zeigt, wie es aussieht. */
+  reset() {
+    this.armed = false;
+    this.renew = true;
+  }
+
+  /** Meldet genau einmal, dass alle Darts weg sind. */
+  push(raw: GrayImage, calm: boolean): boolean {
+    const image = blur(raw);
+    if (!this.empty || (this.renew && !this.armed)) {
+      if (!calm || this.armed) return false;
+      this.empty = Float32Array.from(image.data);
+      this.renew = false;
+      return false;
+    }
+    const isEmpty = compare(this.empty, image, CHANGE_DEFAULTS.threshold, this.zone).fraction < MAX_EMPTY;
+    if (!this.armed) {
+      // Langsame Lichtänderungen mitnehmen
+      if (isEmpty && calm)
+        for (let i = 0; i < image.data.length; i++) this.empty[i] += (image.data[i] - this.empty[i]) * 0.05;
+      return false;
+    }
+    this.count = isEmpty ? this.count + 1 : 0;
+    if (this.count < EMPTY_SAMPLES) return false;
+    this.armed = false;
+    return true;
+  }
+}
+
 function blur({ data, width, height }: GrayImage): GrayImage {
   const out = new Uint8Array(data);
   for (let y = 1; y < height - 1; y++)

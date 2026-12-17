@@ -1,4 +1,4 @@
-import { logicFor } from '../games/logic';
+import { GameState, logicFor } from '../games/logic';
 import { DARTS_PER_TURN, HitData, normalizeHit } from '../games/types';
 import { useAppStore } from '../store/appStore';
 
@@ -40,6 +40,27 @@ export function isOver(turn: Turn): boolean {
   if (!state || state.gamePhase !== 'playing' || state.currentPlayerIndex !== turn.player) return true;
   // Killer wechselt nicht von selbst zum nächsten Spieler
   return state.players[turn.player].shots >= DARTS_PER_TURN;
+}
+
+/**
+ * Das Spiel ist nach dem dritten Dart schon beim Nächsten. Angezeigt wird bis zum
+ * Ziehen aber, wer geworfen hat; `before` ist der Stand vor dem letzten Dart.
+ */
+export function shownState(state: GameState, turn: Turn, before?: GameState): GameState {
+  if (turn.pulled || turn.waiting || state.gamePhase !== 'playing' || state.currentPlayerIndex === turn.player)
+    return state;
+  const currentPlayerIndex = turn.player;
+  // Limit und Runde gelten schon für den Nächsten
+  if (state.type === 'limbo' && before?.type === 'limbo')
+    return {
+      ...state,
+      currentPlayerIndex,
+      currentLimit: before.currentLimit,
+      lastPlayerWhoSet: before.lastPlayerWhoSet,
+    };
+  if (state.type === 'cricket' && before?.type === 'cricket')
+    return { ...state, currentPlayerIndex, round: before.round };
+  return { ...state, currentPlayerIndex };
 }
 
 /** Nur Killer: der Zug endet erst mit dem Ziehen. */

@@ -5,7 +5,7 @@ import { useAppStore } from '../store/appStore';
 import { KillerGameState } from '../games/killer/logic';
 import { LimboGameState } from '../games/limbo/logic';
 import { CricketGameState } from '../games/cricket/logic';
-import { addDart, correctDart, isOver, newTurn, pull, removeDart, startTurn } from './turn';
+import { addDart, correctDart, isOver, newTurn, pull, removeDart, shownState, startTurn } from './turn';
 
 // Der Store speichert beim Ändern; im Test gibt es keinen Browser
 vi.hoisted(() => vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} }));
@@ -35,6 +35,17 @@ describe('Aufnahme mit Kamera', () => {
     const turn = pull(addDart(newTurn(), hit(20), false));
     expect(turn.darts.map((d) => d.hit.value)).toEqual([20, 0, 0]);
     expect(state().currentPlayerIndex).toBe(1);
+  });
+
+  it('zeigt bis zum Ziehen den Werfer', () => {
+    store().startGame('limbo', { startLimit: 120, lives: 3 });
+    let turn = newTurn();
+    for (const h of [hit(20), hit(20), hit(5)]) turn = addDart(turn, h, false);
+    const shown = () => shownState(store().gameState!, turn, store().history[store().history.length - 1]) as LimboGameState;
+    expect(store().gameState!.currentPlayerIndex).toBe(1);
+    expect(shown()).toMatchObject({ currentPlayerIndex: 0, currentLimit: 120 });
+    turn = pull(turn);
+    expect(shown()).toMatchObject({ currentPlayerIndex: 1, currentLimit: 45 });
   });
 
   it('korrigiert auch nach dem Ziehen', () => {
