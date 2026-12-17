@@ -1,22 +1,23 @@
-import SetupLayout, { RulesBox } from '../../components/SetupLayout';
+import SetupLayout, { Rules } from '../../components/SetupLayout';
 import { SetupProps } from '../registry';
+import Motif from '../Motif';
 
 function KillerSetup({ onStart, onBack }: SetupProps<'killer'>) {
   return (
     <SetupLayout
-      title="💀 Killer"
-      backgroundClassName="via-red-900"
-      startClassName="from-red-600 to-orange-600 hover:from-red-500 hover:to-orange-500"
+      game="killer"
+      title="Killer"
+      motif={<Motif game="killer" />}
       onStart={() => onStart({})}
       onBack={onBack}
     >
-      <RulesBox>
-        <li>🎯 <strong>Jeder erhält eine zufällige Zahl</strong> (1–20)</li>
-        <li>💪 <strong>Triff deine Zahl 3x</strong>, um KILLER zu werden (Double zählt 2, Triple 3)</li>
-        <li>💀 <strong>Als KILLER:</strong> Triff die Zahlen der anderen, um ihnen Treffer abzuziehen</li>
-        <li>❌ <strong>Getroffen ohne genug Treffer</strong> = ausgeschieden</li>
-        <li>👑 <strong>Wer übrig bleibt</strong>, gewinnt!</li>
-      </RulesBox>
+      <Rules>
+        <li>Jeder bekommt eine zufällige Zahl von 1 bis 20.</li>
+        <li>Triff deine Zahl dreimal, dann bist du Killer. Double zählt zwei, Triple drei Treffer.</li>
+        <li>Als Killer nimmst du den anderen Treffer weg, indem du ihre Zahl triffst.</li>
+        <li>Wer getroffen wird und nicht genug Treffer hat, ist raus.</li>
+        <li>Wer übrig bleibt, gewinnt.</li>
+      </Rules>
     </SetupLayout>
   );
 }

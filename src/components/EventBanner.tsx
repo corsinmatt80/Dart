@@ -4,12 +4,12 @@ import { GameEvent } from '../games/types';
 function EventBanner({ event }: { event: GameEvent | null }) {
   if (event?.type !== 'bust' && event?.type !== 'kill') return null;
   return (
-    <div
+    <p
       role="status"
-      className="mb-4 rounded-xl border border-red-400 bg-red-600/40 p-3 text-center font-bold text-white"
+      className="land break-words rounded-xl bg-fg px-4 py-2 text-center font-display text-3xl font-bold leading-tight text-bg"
     >
-      {event.type === 'bust' ? `❌ ${event.playerName}: BUST!` : `💀 ${event.playerName} ist raus!`}
-    </div>
+      {event.type === 'bust' ? `${event.playerName}: Bust!` : `${event.playerName} ist raus!`}
+    </p>
   );
 }
 

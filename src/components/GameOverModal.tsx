@@ -2,8 +2,8 @@ import { ReactNode } from 'react';
 import { RefreshCw, Undo2 } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
 import { useGameActions } from '../hooks/useGameActions';
+import { navigateToMenu } from '../lib/navigation';
 import { BaseGameState } from '../games/types';
-import BackToMenuButton from './BackToMenuButton';
 
 interface GameOverModalProps {
   state: BaseGameState;
@@ -23,33 +23,25 @@ function GameOverModal({ state, children }: GameOverModalProps) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="game-over-title"
-      className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4"
+      className="fixed inset-0 z-50 flex bg-bg p-4"
     >
-      <div className="bg-gradient-to-br from-gray-800 to-gray-900 rounded-2xl p-6 w-full max-w-lg max-h-full overflow-y-auto shadow-2xl border border-white/20">
-        <div className="text-center mb-6">
-          <div className="text-5xl mb-2">🏆</div>
-          <h2 id="game-over-title" className="text-3xl font-black text-white break-words">
-            {state.winner.name} gewinnt!
-          </h2>
-        </div>
+      <div className="m-auto max-h-full w-full max-w-md overflow-y-auto">
+        <h2 id="game-over-title" className="land mb-6 break-words text-center font-display font-bold leading-none">
+          <span className="block text-[clamp(3.5rem,18vw,6rem)] text-accent">{state.winner.name}</span>
+          <span className="text-4xl">gewinnt!</span>
+        </h2>
 
-        {children}
-
-        <div className="space-y-2">
-          <button
-            onClick={restartGame}
-            className="w-full px-6 py-3 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-500 hover:to-emerald-500 rounded-xl font-bold text-white transition flex items-center justify-center gap-2"
-          >
+        <div className="grid gap-2">
+          {children}
+          <button onClick={restartGame} className="btn-go">
             <RefreshCw size={20} /> Nochmal spielen
           </button>
-          <button
-            onClick={undoThrow}
-            disabled={!undoAvailable}
-            className="w-full px-6 py-3 bg-orange-600/70 hover:bg-orange-600 rounded-xl font-bold text-white transition flex items-center justify-center gap-2 disabled:opacity-50"
-          >
+          <button onClick={undoThrow} disabled={!undoAvailable} className="btn">
             <Undo2 size={20} /> Letzten Wurf zurücknehmen
           </button>
-          <BackToMenuButton />
+          <button onClick={navigateToMenu} className="btn border-transparent bg-transparent">
+            Zurück zum Menü
+          </button>
         </div>
       </div>
     </div>

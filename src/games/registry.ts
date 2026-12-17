@@ -1,5 +1,4 @@
 import { ComponentType } from 'react';
-import { CircleDot, LucideIcon, Skull, Target, TrendingDown } from 'lucide-react';
 import { GameType } from './types';
 import { GameOptions, GameStates } from './logic';
 import KillerSetup from './killer/KillerSetup';
@@ -19,8 +18,6 @@ export interface SetupProps<K extends GameType> {
 export interface GameDefinition<K extends GameType> {
   title: string;
   description: string;
-  icon: LucideIcon;
-  colorClassName: string;
   Setup: ComponentType<SetupProps<K>>;
   Game: ComponentType<{ state: GameStates[K] }>;
 }
@@ -29,35 +26,25 @@ export interface GameDefinition<K extends GameType> {
 export const gameRegistry: { [K in GameType]: GameDefinition<K> } = {
   killer: {
     title: 'Killer',
-    description:
-      'Der Klassiker zum Ausscheiden: Triff dreimal deine Zahl und jage dann die anderen.',
-    icon: Skull,
-    colorClassName: 'text-red-500',
+    description: 'Triff dreimal deine Zahl, dann jag die anderen.',
     Setup: KillerSetup,
     Game: KillerGame,
   },
   darts501: {
     title: '501',
-    description: 'Das Profi-Spiel: Von 301, 501 oder 701 genau auf 0 herunterspielen.',
-    icon: Target,
-    colorClassName: 'text-accent',
+    description: 'Spiel dich genau auf null herunter.',
     Setup: Darts501Setup,
     Game: Darts501Game,
   },
   cricket: {
     title: 'Cricket',
-    description:
-      'Cut Throat: Schliesse 15–20 und Bull. Punkte gehen an die Gegner, wer am wenigsten hat, gewinnt.',
-    icon: CircleDot,
-    colorClassName: 'text-green-400',
+    description: 'Schliess deine Zahlen und gib den anderen die Punkte.',
     Setup: CricketSetup,
     Game: CricketGame,
   },
   limbo: {
     title: 'Limbo',
-    description: 'Wie tief kommst du? Bleib mit 3 Darts unter dem Limit und setze das nächste.',
-    icon: TrendingDown,
-    colorClassName: 'text-purple-400',
+    description: 'Bleib mit drei Darts unter der Latte.',
     Setup: LimboSetup,
     Game: LimboGame,
   },

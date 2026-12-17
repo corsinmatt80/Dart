@@ -159,9 +159,9 @@ function RecorderPanel({
       )}
 
       {recording && (
-        <div role="status" className="rounded-xl bg-white/10 p-4 text-center text-white">
+        <div role="status" className="rounded-xl bg-panel p-4 text-center text-white">
           <p className="text-3xl font-black">{STATE_TEXT[state]}</p>
-          <p className="mt-2 text-sm text-gray-300">
+          <p className="mt-2 text-sm text-muted">
             Bei jedem Ton wurde ein Bild gespeichert. Wirf drei Darts, zieh sie, und weiter.
           </p>
         </div>
@@ -181,7 +181,7 @@ function RecorderPanel({
       <button
         onClick={toggle}
         className={`flex w-full items-center justify-center gap-2 rounded-lg px-3 py-4 text-lg font-bold text-white ${
-          recording ? 'bg-red-600' : 'bg-green-600'
+          recording ? 'bg-stop' : 'bg-go'
         }`}
       >
         {recording ? <Square size={20} /> : <Circle size={20} />}
@@ -191,19 +191,19 @@ function RecorderPanel({
         {recording ? (
           <button
             onClick={() => void capture('manuell', null)}
-            className="col-span-2 flex items-center justify-center gap-2 rounded-lg bg-white/20 px-3 py-3 font-bold text-white"
+            className="col-span-2 btn"
           >
             <Camera size={18} /> Bild von Hand aufnehmen
           </button>
         ) : (
           <>
-            <button onClick={onRecalibrate} className="rounded-lg bg-white/20 px-3 py-3 font-bold text-white">
+            <button onClick={onRecalibrate} className="btn">
               Neu ausrichten
             </button>
             <button
               onClick={() => navigateTo('aufnahmen')}
               disabled={waiting > 0}
-              className="flex items-center justify-center gap-2 rounded-lg bg-white/20 px-3 py-3 font-bold text-white disabled:opacity-50"
+              className="btn"
             >
               <Tags size={18} /> Markieren
             </button>

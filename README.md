@@ -33,11 +33,15 @@ Die automatische Erkennung ist im Aufbau und nur im Entwicklungsserver sichtbar.
    „Stimmt genau“ nur drücken, wenn er wirklich auf dem Einstich sitzt, sonst selbst antippen.
 
 **Spielen mit Kamera (alle vier Spiele, Testversion, auch auf der veröffentlichten Seite):**
-Spieler und Spiel wie gewohnt einrichten, dann im Spiel auf „Mit der Kamera dieses Handys spielen“
-tippen. Vor dem Start muss das Board leer sein. Nach dem Ziehen ist der Nächste dran; nicht gesehene
-Darts zählen als daneben (bei Limbo 25 Punkte, deshalb gelb). Gelbe Felder stecken nah am Draht oder
-waren verdeckt: antippen und bei Bedarf korrigieren. Lokal wird jeder Wurf samt Korrektur
-gespeichert und lässt sich danach über „Würfe prüfen“ bestätigen.
+Spieler und Spiel einrichten, dann „Mit Kamera spielen“ antippen. Das Kamerabild ist nur beim
+Ausrichten zu sehen, danach zeigt das Handy den Spielstand im Stil des Spiels. Vor dem Start muss
+das Board leer sein. Nach dem Ziehen ist der Nächste dran; nicht gesehene Darts zählen als daneben
+(bei Limbo 25 Punkte, deshalb gelb). Gelbe Felder stecken nah am Draht oder waren verdeckt:
+antippen und bei Bedarf korrigieren. Lokal wird jeder Wurf samt Korrektur gespeichert und lässt sich
+danach über „Würfe prüfen“ bestätigen.
+
+Das Gerät darf hochkant oder quer stehen. Ist die Ausrichtungssperre an, liest die App die Lage aus
+dem Zahlenring; stimmt sie nicht, beim Ausrichten im Bild auf die 20 tippen.
 
 **Geteilte Würfe:** Auf der veröffentlichten Seite bleiben die Bilder auf dem Handy. Über „Würfe
 teilen“ entsteht eine ZIP-Datei; am Mac unter `#/aufnahmen` mit „Geteilte Würfe öffnen“ einlesen.
@@ -49,7 +53,9 @@ teilen“ entsteht eine ZIP-Datei; am Mac unter `#/aufnahmen` mit „Geteilte W�
 | Pfad | Inhalt |
 |---|---|
 | `src/games/<spiel>/logic.ts` | Spielregeln als reine Funktionen |
-| `src/games/<spiel>/*Setup.tsx`, `*Game.tsx` | Einstellungen und Spielansicht |
+| `src/games/<spiel>/*Setup.tsx`, `*Game.tsx` | Einstellungen und Spiel ohne Kamera |
+| `src/games/<spiel>/*Board.tsx` | Spielstand im Stil des Spiels, mit und ohne Kamera |
+| `src/styles/global.css` | Farben und Schrift je Spiel (`data-world`) und gemeinsame Bausteine |
 | `src/games/logic.ts` | Verzeichnis aller Spielregeln (nutzt der Store) |
 | `src/games/registry.ts` | Verzeichnis aller Spielansichten (nutzen Menü und Routing) |
 | `src/store/appStore.ts` | Spielstand, Undo, Speicherung |
@@ -62,5 +68,5 @@ teilen“ entsteht eine ZIP-Datei; am Mac unter `#/aufnahmen` mit „Geteilte W�
 
 1. `GameType` in `src/games/types.ts` ergänzen.
 2. `src/games/<spiel>/logic.ts` mit `create` und `processHit` schreiben.
-3. Setup- und Spielansicht anlegen.
+3. Setup, Spielansicht und `*Board.tsx` anlegen, dazu `Motif.tsx`, `GameBoard.tsx` und die Farben in `global.css`.
 4. In `src/games/logic.ts` und `src/games/registry.ts` eintragen. Fehlt etwas, meldet es TypeScript.

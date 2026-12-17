@@ -144,30 +144,30 @@ export default function DesktopReceiver() {
   const connected = state === 'connected';
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-dark via-blue-900 to-dark p-4 text-white">
+    <div className="min-h-dvh p-4 text-white">
       <div className="mx-auto max-w-5xl">
         <button
           onClick={navigateToMenu}
-          className="mb-4 flex items-center gap-2 rounded-lg border border-white/30 bg-white/10 px-4 py-2 hover:bg-white/20"
+          className="mb-4 flex items-center gap-2 rounded-lg border border-line bg-panel px-4 py-2 hover:bg-white/20"
         >
           <ArrowLeft size={18} /> Menü
         </button>
 
-        <h1 className="mb-1 text-3xl font-bold text-accent">Handy-Kamera verbinden</h1>
-        <p className="mb-6 text-gray-400">
+        <h1 className="mb-1 font-display text-3xl font-bold">Handy-Kamera verbinden</h1>
+        <p className="mb-6 text-muted">
           Scanne den QR-Code mit dem Handy. Das Kamerabild wird hier angezeigt und live ausgewertet.
         </p>
 
         <div className="grid gap-6 md:grid-cols-[320px_1fr]">
           {/* Verbindungs-Panel */}
-          <div className="rounded-lg border border-white/20 bg-white/5 p-5">
+          <div className="rounded-lg border border-line bg-panel p-5">
             <div className="mb-3 flex items-center gap-2 font-bold">
               <Smartphone size={18} className="text-blue-400" /> 1. Verbinden
             </div>
             <div className="flex justify-center rounded-lg bg-white p-3">
               {hostId ? <QRCodeSVG value={cameraUrl} size={220} /> : <div className="h-[220px]" />}
             </div>
-            <p className="mt-3 break-all text-xs text-gray-400">{cameraUrl}</p>
+            <p className="mt-3 break-all text-xs text-muted">{cameraUrl}</p>
 
             <div className="mt-4 flex items-center gap-2 text-sm">
               {connected ? (
@@ -185,7 +185,7 @@ export default function DesktopReceiver() {
             </div>
             <div className="mt-2 text-sm">
               OpenCV:{' '}
-              {cvStatus === 'idle' && <span className="text-gray-400">wartet auf Verbindung</span>}
+              {cvStatus === 'idle' && <span className="text-muted">wartet auf Verbindung</span>}
               {cvStatus === 'loading' && <span className="text-yellow-400">lädt … (~10 MB)</span>}
               {cvStatus === 'ready' && <span className="text-green-400">bereit</span>}
               {cvStatus === 'error' && <span className="text-red-400">Fehler</span>}
@@ -208,7 +208,7 @@ export default function DesktopReceiver() {
           </div>
 
           {/* Video + Overlay */}
-          <div className="rounded-lg border border-white/20 bg-black/40 p-3">
+          <div className="rounded-lg border border-line bg-black/40 p-3">
             <div className="relative">
               {/* Video direkt sichtbar – damit es auch dann fluessig laeuft,
                   wenn der Main Thread durch OpenCV blockiert ist. */}
@@ -225,7 +225,7 @@ export default function DesktopReceiver() {
                 className="pointer-events-none absolute inset-0 h-full w-full"
               />
               {!connected && (
-                <div className="absolute inset-0 flex items-center justify-center bg-black/60 text-gray-400">
+                <div className="absolute inset-0 flex items-center justify-center bg-black/60 text-muted">
                   Warte auf Kamerabild …
                 </div>
               )}

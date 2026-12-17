@@ -1,91 +1,39 @@
-import { Undo2, X } from 'lucide-react';
+import { Fragment } from 'react';
 import { HitData } from '../types';
+import { CRICKET_TARGETS } from './logic';
 
-interface CricketInputProps {
-  onHit: (hit: HitData) => void;
-  onUndo?: () => void;
-  undoAvailable?: boolean;
-  disabled?: boolean;
-}
+const LABELS = { 1: 'Single', 2: 'Double', 3: 'Triple' } as const;
 
-const CRICKET_NUMBERS = [20, 19, 18, 17, 16, 15] as const;
-
-function CricketInput({ onHit, onUndo, undoAvailable = false, disabled = false }: CricketInputProps) {
-  const handleHit = (value: number, multiplier: 1 | 2 | 3) =>
-    onHit({ value, multiplier, points: value * multiplier });
-
+/** Nur die Felder, die bei Cricket zählen; alles andere ist „Daneben“. */
+function CricketInput({ onHit, disabled = false }: { onHit: (hit: HitData) => void; disabled?: boolean }) {
+  const hit = (value: number, multiplier: 1 | 2 | 3) => onHit({ value, multiplier, points: value * multiplier });
   return (
-    <div className="bg-white/10 backdrop-blur-md rounded-xl p-4 border border-white/20">
-      {/* Numbers Grid */}
-      <div className="grid grid-cols-3 gap-2 mb-4">
-        {CRICKET_NUMBERS.map((num) => (
-          <div key={num} className="space-y-1">
-            <div className="text-center text-white font-black text-lg mb-1">{num}</div>
-            <div className="grid grid-cols-3 gap-1">
-              <button
-                onClick={() => handleHit(num, 1)}
-                disabled={disabled}
-                className="py-2 bg-white/20 hover:bg-white/30 rounded text-white font-bold text-sm transition disabled:opacity-50"
-              >
-                1x
-              </button>
-              <button
-                onClick={() => handleHit(num, 2)}
-                disabled={disabled}
-                className="py-2 bg-green-600/50 hover:bg-green-600/70 rounded text-white font-bold text-sm transition disabled:opacity-50"
-              >
-                2x
-              </button>
-              <button
-                onClick={() => handleHit(num, 3)}
-                disabled={disabled}
-                className="py-2 bg-red-600/50 hover:bg-red-600/70 rounded text-white font-bold text-sm transition disabled:opacity-50"
-              >
-                3x
-              </button>
-            </div>
-          </div>
+    <div className="space-y-2">
+      <div className="grid grid-cols-[3rem_repeat(3,1fr)] items-center gap-1.5">
+        {CRICKET_TARGETS.map((target) => (
+          <Fragment key={target}>
+            <span className="text-center font-display text-2xl font-bold">{target === 25 ? 'Bull' : target}</span>
+            {([1, 2, 3] as const).map((m) =>
+              target === 25 && m === 3 ? (
+                <span key={m} />
+              ) : (
+                <button
+                  key={m}
+                  onClick={() => hit(target, m)}
+                  disabled={disabled}
+                  aria-label={`${LABELS[m]} ${target === 25 ? 'Bull' : target}`}
+                  className="btn min-h-11 px-1"
+                >
+                  {target === 25 ? target * m : LABELS[m]}
+                </button>
+              )
+            )}
+          </Fragment>
         ))}
       </div>
-
-      {/* Bull Section */}
-      <div className="border-t border-white/20 pt-4 mb-4">
-        <div className="text-center text-white font-black text-lg mb-2">BULL</div>
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            onClick={() => handleHit(25, 1)}
-            disabled={disabled}
-            className="py-3 bg-green-600/50 hover:bg-green-600/70 rounded-lg text-white font-bold transition disabled:opacity-50"
-          >
-            Single Bull (25)
-          </button>
-          <button
-            onClick={() => handleHit(25, 2)}
-            disabled={disabled}
-            className="py-3 bg-red-600/50 hover:bg-red-600/70 rounded-lg text-white font-bold transition disabled:opacity-50"
-          >
-            Bullseye (50)
-          </button>
-        </div>
-      </div>
-
-      {/* Miss & Undo Section */}
-      <div className="grid grid-cols-2 gap-2">
-        <button
-          onClick={() => handleHit(0, 1)}
-          disabled={disabled}
-          className="py-3 bg-gray-600/50 hover:bg-gray-600/70 rounded-lg text-white font-bold transition flex items-center justify-center gap-2 disabled:opacity-50"
-        >
-          <X size={18} /> Daneben
-        </button>
-        <button
-          onClick={onUndo}
-          disabled={!undoAvailable || disabled}
-          className="py-3 bg-orange-600/50 hover:bg-orange-600/70 rounded-lg text-white font-bold transition flex items-center justify-center gap-2 disabled:opacity-50"
-        >
-          <Undo2 size={18} /> Zurück
-        </button>
-      </div>
+      <button onClick={() => hit(0, 1)} disabled={disabled} className="btn w-full">
+        Daneben oder andere Zahl
+      </button>
     </div>
   );
 }

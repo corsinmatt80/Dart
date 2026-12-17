@@ -1,14 +1,16 @@
-import { PointerEvent, RefObject, useEffect, useRef, useState } from 'react';
+import { MouseEvent, PointerEvent, RefObject, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, RotateCcw, RotateCw, ScanSearch, Magnet } from 'lucide-react';
+import { AlertTriangle, Check, Eye, Magnet, RotateCcw, RotateCw, ScanSearch } from 'lucide-react';
 import { RADII, polar, viewQuality } from '../vision/board';
-import { Calibration, MIN_CONFIDENCE } from '../vision/calibrate';
+import { Calibration, MIN_CONFIDENCE, turnTo, upDirection } from '../vision/calibrate';
 import { CalibrationClient } from '../vision/calibrationClient';
 import { Mat3, Point, apply, fromFourPoints, multiply, normalize, rotation } from '../vision/homography';
 import { grabFrame } from './frames';
 import BoardOverlay from './BoardOverlay';
 
 const DETECT_SIZE = 1280;
+/** In Versuchen mit verkleinerten Aufnahmen zählte die Erkennung darunter merklich schlechter. */
+const MIN_TRIPLE_PX = 14;
 /** Ecken zum Ziehen: wo Feldgrenzen auf den äusseren Double-Draht treffen. */
 const HANDLES = [9, 99, 189, 279].map((angle) => polar(angle, RADII.doubleOuter));
 
@@ -24,15 +26,16 @@ interface CalibrationPanelProps {
 function hints({ H, confidence }: Calibration) {
   const { pxPerMm, tiltDeg } = viewQuality(H);
   const tripleWidth = pxPerMm * 8;
+  const sharp = tripleWidth >= MIN_TRIPLE_PX;
   return [
     {
       ok: confidence >= MIN_CONFIDENCE,
       text: `Muster passt zu ${Math.round(confidence * 100)} %`,
     },
     {
-      ok: tripleWidth >= 8,
+      ok: sharp,
       text:
-        tripleWidth >= 8
+        sharp
           ? `Auflösung reicht (Triple-Ring ${tripleWidth.toFixed(0)} Pixel breit)`
           : `Board zu klein (Triple-Ring nur ${tripleWidth.toFixed(0)} Pixel breit): näher ran`,
     },
@@ -50,7 +53,19 @@ function CalibrationPanel({ videoRef, overlay, client, initial, onDone }: Calibr
   const [calibration, setCalibration] = useState<Calibration | null>(initial);
   const [searching, setSearching] = useState(true);
   const [busy, setBusy] = useState(false);
+  // Wo die 20 ist: einmal angetippt oder übernommen, gilt es für die weitere Suche
+  const up = useRef<Point>();
+  const rememberUp = (H: Mat3) => {
+    const video = videoRef.current;
+    if (video) up.current = upDirection(H, video.videoWidth, video.videoHeight);
+  };
   const drag = useRef<{ handle: number; from: Point; corner: Point; H: Mat3 } | null>(null);
+
+  useEffect(() => {
+    if (initial) rememberUp(initial.H);
+    // nur beim Öffnen: danach zählt, was angetippt wurde
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Sucht laufend, bis man die Lage übernimmt oder von Hand eingreift
   useEffect(() => {
@@ -61,9 +76,11 @@ function CalibrationPanel({ videoRef, overlay, client, initial, onDone }: Calibr
       const video = videoRef.current;
       if (video?.videoWidth) {
         const { image, scale } = grabFrame(video, DETECT_SIZE);
-        const result = await client.run(image, scale);
+        const wanted = up.current;
+        const result = await client.run(image, scale, undefined, up.current);
         if (stopped) return;
-        setCalibration(result);
+        // Wurde inzwischen auf die 20 getippt, ist dieses Ergebnis überholt
+        if (wanted === up.current) setCalibration(result);
       }
       timer = window.setTimeout(tick, 350);
     };
@@ -87,7 +104,17 @@ function CalibrationPanel({ videoRef, overlay, client, initial, onDone }: Calibr
 
   const turn = (steps: number) => {
     // Immer zwei Felder auf einmal: nur dann passen Rot und Grün wieder
-    setCalibration((c) => c && { ...c, H: normalize(multiply(c.H, rotation(steps * 36))) });
+    if (!calibration) return;
+    const H = normalize(multiply(calibration.H, rotation(steps * 36)));
+    rememberUp(H);
+    setCalibration({ ...calibration, H });
+  };
+
+  const tapTwenty = (e: MouseEvent) => {
+    if (!calibration) return;
+    const H = turnTo(calibration.H, toVideo(e));
+    rememberUp(H);
+    setCalibration({ ...calibration, H });
   };
 
   const adjustByHand = () => {
@@ -100,7 +127,7 @@ function CalibrationPanel({ videoRef, overlay, client, initial, onDone }: Calibr
     setSearching(false);
   };
 
-  const toVideo = (e: PointerEvent): Point => {
+  const toVideo = (e: { clientX: number; clientY: number }): Point => {
     const matrix = overlay!.getScreenCTM()!.inverse();
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(matrix);
     return { x: p.x, y: p.y };
@@ -124,6 +151,9 @@ function CalibrationPanel({ videoRef, overlay, client, initial, onDone }: Calibr
   };
 
   const checks = calibration ? hints(calibration) : [];
+  const video = videoRef.current;
+  const direction = calibration && video && upDirection(calibration.H, video.videoWidth, video.videoHeight);
+  const sideways = direction && Math.abs(direction.x) > Math.abs(direction.y);
   const good = checks.length > 0 && checks[0].ok;
 
   return (
@@ -132,6 +162,7 @@ function CalibrationPanel({ videoRef, overlay, client, initial, onDone }: Calibr
         calibration &&
         createPortal(
           <>
+            <rect width="100%" height="100%" fill="transparent" onClick={tapTwenty} />
             <BoardOverlay H={calibration.H} color={good ? '#4ade80' : '#fbbf24'} />
             {!searching &&
               corners.map((c, i) => (
@@ -162,16 +193,31 @@ function CalibrationPanel({ videoRef, overlay, client, initial, onDone }: Calibr
         )}
 
       {calibration ? (
-        <ul className="rounded-lg border border-white/20 bg-white/10 p-3 text-sm text-white">
+        <ul className="space-y-1.5">
           {checks.map((c) => (
-            <li key={c.text}>
-              {c.ok ? '✅' : '⚠️'} {c.text}
+            <li key={c.text} className="flex gap-2">
+              {c.ok ? (
+                <Check size={22} className="shrink-0 text-[#4ade80]" aria-label="In Ordnung:" />
+              ) : (
+                <AlertTriangle size={22} className="shrink-0 text-signal" aria-label="Achtung:" />
+              )}
+              {c.text}
             </li>
           ))}
-          <li>👀 Liegt die gelbe 20 wirklich auf der 20?</li>
+          <li className="flex gap-2 font-bold">
+            <Eye size={22} className="shrink-0 text-signal" aria-hidden />
+            Liegt die gelbe 20 wirklich auf der 20? Wenn nicht, tippe im Bild auf die 20.
+          </li>
+          {sideways && (
+            <li className="flex gap-2">
+              <RotateCw size={22} className="shrink-0 text-signal" aria-hidden />
+              Das Gerät liegt quer, der Bildschirm nicht. Zählen geht so. Damit auch die Anzeige
+              mitdreht, schalte im Kontrollzentrum die Ausrichtungssperre aus.
+            </li>
+          )}
         </ul>
       ) : (
-        <p className="rounded-lg border border-white/20 bg-white/10 p-3 text-sm text-white" role="status">
+        <p className="panel p-4" role="status">
           Suche das Board … Die ganze Scheibe muss im Bild sein, am besten ohne Darts.
         </p>
       )}
@@ -180,22 +226,22 @@ function CalibrationPanel({ videoRef, overlay, client, initial, onDone }: Calibr
         {searching ? (
           <button
             onClick={adjustByHand}
-            className="col-span-2 rounded-lg bg-white/20 px-3 py-3 font-bold text-white"
+            className="btn col-span-2"
           >
             Von Hand anpassen
           </button>
         ) : (
           <>
-            <button onClick={() => turn(-1)} className="flex items-center justify-center gap-2 rounded-lg bg-white/20 px-3 py-3 font-bold text-white">
+            <button onClick={() => turn(-1)} className="btn">
               <RotateCcw size={18} /> 20 nach links
             </button>
-            <button onClick={() => turn(1)} className="flex items-center justify-center gap-2 rounded-lg bg-white/20 px-3 py-3 font-bold text-white">
+            <button onClick={() => turn(1)} className="btn">
               <RotateCw size={18} /> 20 nach rechts
             </button>
-            <button onClick={snap} disabled={busy} className="flex items-center justify-center gap-2 rounded-lg bg-white/20 px-3 py-3 font-bold text-white disabled:opacity-50">
+            <button onClick={snap} disabled={busy} className="btn">
               <Magnet size={18} /> Einrasten
             </button>
-            <button onClick={() => setSearching(true)} className="flex items-center justify-center gap-2 rounded-lg bg-white/20 px-3 py-3 font-bold text-white">
+            <button onClick={() => setSearching(true)} className="btn">
               <ScanSearch size={18} /> Neu suchen
             </button>
           </>
@@ -203,7 +249,7 @@ function CalibrationPanel({ videoRef, overlay, client, initial, onDone }: Calibr
         <button
           onClick={() => calibration && onDone(calibration)}
           disabled={!calibration || busy}
-          className="col-span-2 flex items-center justify-center gap-2 rounded-lg bg-green-600 px-3 py-4 text-lg font-bold text-white disabled:opacity-50"
+          className="btn-go col-span-2"
         >
           <Check size={20} /> Passt, übernehmen
         </button>

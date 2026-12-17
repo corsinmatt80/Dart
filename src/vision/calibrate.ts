@@ -1,4 +1,5 @@
-import { RADII, polar } from './board';
+import { DARTBOARD_ORDER } from '../games/types';
+import { RADII, polar, toPolar } from './board';
 import { Mat3, Point, apply, invert, multiply, normalize, rotation, solve } from './homography';
 
 /**
@@ -8,7 +9,8 @@ import { Mat3, Point, apply, invert, multiply, normalize, rotation, solve } from
  *    Streuung eine erste Ellipse – mehrere Kandidaten, falls Störendes im Bild ist.
  * 2. Die Ringkanten verfeinern daraus die volle Perspektive.
  * 3. Rot/Grün wechselt pro Feld. Das legt die Drehung bis auf 36° fest, die 20
- *    ist dann die Möglichkeit, die am ehesten nach oben zeigt.
+ *    ist dann die Möglichkeit, die am ehesten nach oben zeigt. Spricht der
+ *    Zahlenring klar dagegen, liegt die Kamera quer.
  * 4. Ringe und Feldgrenzen zusammen ergeben die endgültige Lage.
  * 5. Zur Kontrolle wird das erwartete Farbmuster mit dem Bild verglichen.
  */
@@ -370,7 +372,63 @@ function parityScore(f: Features, H: Mat3): number {
   return n < 30 ? -1 : score / n;
 }
 
-function orient(f: Features, H: Mat3): Mat3 {
+/** So breit ist die Zahl jedes Feldes ungefähr gedruckt; die 1 ist schmal. */
+const NUMBER_WIDTHS = DARTBOARD_ORDER.map((n) =>
+  [...String(n)].reduce((sum, digit) => sum + (digit === '1' ? 0.5 : 1), 0)
+);
+
+function standardize(values: number[]): number[] {
+  const mean = values.reduce((a, b) => a + b, 0) / values.length;
+  const sigma = Math.sqrt(values.reduce((a, b) => a + (b - mean) ** 2, 0) / values.length) || 1;
+  return values.map((v) => (v - mean) / sigma);
+}
+
+/**
+ * Wie gut der Zahlenring zu dieser Drehung passt (-1 bis 1): zweistellige Zahlen
+ * bedecken mehr Fläche als einstellige. Zum Lesen der Zahlen reicht das nicht, um
+ * „20 oben“ von „20 links“ zu unterscheiden schon.
+ */
+function numberScore(f: Features, H: Mat3): number {
+  const ink: number[] = [];
+  for (let s = 0; s < 20; s++) {
+    const values: number[] = [];
+    let total = 0;
+    for (let offset = -8.5; offset <= 8.5; offset += 0.5)
+      for (let radius = 176; radius <= 212; radius += 1.5) {
+        total++;
+        const i = index(f, H, polar(s * 18 + offset, radius));
+        if (i >= 0) values.push(f.luma[i]);
+      }
+    if (values.length < total * 0.7) {
+      ink.push(NaN); // Feld ragt aus dem Bild
+      continue;
+    }
+    const ground = values.sort((a, b) => a - b)[Math.floor(values.length * 0.3)];
+    ink.push(values.filter((v) => v > ground + 35).length / values.length);
+  }
+  const seen = ink.filter(Number.isFinite);
+  if (seen.length < 14) return 0;
+  const mean = seen.reduce((a, b) => a + b, 0) / seen.length;
+  const measured = standardize(ink.map((v) => (Number.isFinite(v) ? v : mean)));
+  const expected = standardize(NUMBER_WIDTHS);
+  return measured.reduce((sum, v, i) => sum + v * expected[i], 0) / 20;
+}
+
+/** Richtung im Bild, in die die Board-Achse nach oben zeigt. Im Raum statt im Bild
+ * gerechnet, damit ein schräger Blick nicht wie eine gedrehte Scheibe aussieht. */
+export function upDirection(H: Mat3, width: number, height: number): Point {
+  const x = (width / 2) * H[7] - H[1];
+  const y = (height / 2) * H[7] - H[4];
+  const length = Math.hypot(x, y) || 1;
+  return { x: x / length, y: y / length };
+}
+
+const SIDES: Point[] = [{ x: 0, y: -1 }, { x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }];
+/** So deutlich muss der Zahlenring für eine liegende Kamera sprechen. */
+const MIN_NUMBER_SCORE = 0.15;
+const MIN_NUMBER_LEAD = 0.07;
+
+function orient(f: Features, H: Mat3, up?: Point): Mat3 {
   let best = H;
   let bestScore = -Infinity;
   for (let a = 0; a < 36; a += 1.5) {
@@ -378,18 +436,29 @@ function orient(f: Features, H: Mat3): Mat3 {
     const score = parityScore(f, turned);
     if (score > bestScore) { bestScore = score; best = turned; }
   }
-  // Unter den zehn gleichwertigen Lagen die mit der 20 am weitesten oben
-  let upright = best;
-  let bestUp = -Infinity;
-  for (let k = 0; k < 10; k++) {
-    const turned = multiply(best, rotation(k * 36));
-    // Senkrechter Anteil der Board-Achse im Raum statt im Bild, damit ein
-    // schräger Blick nicht wie eine gedrehte Scheibe aussieht. Stark seitlich
-    // gekippt (über ca. 10°) bleibt das mehrdeutig, dann hilft der Dreh-Knopf.
-    const up = turned[4] - (f.height / 2) * turned[7];
-    if (up > bestUp) { bestUp = up; upright = turned; }
-  }
-  return upright;
+  // Zehn Lagen sehen gleich aus. Leicht seitlich gekippt (über ca. 10°) bleibt
+  // das mehrdeutig, dann hilft ein Tipp auf die 20.
+  const turns = Array.from({ length: 10 }, (_, k) => multiply(best, rotation(k * 36)));
+  const towards = (side: Point) => {
+    const share = (m: Mat3) => {
+      const d = upDirection(m, f.width, f.height);
+      return d.x * side.x + d.y * side.y;
+    };
+    return turns.reduce((a, b) => (share(b) > share(a) ? b : a));
+  };
+  if (up) return towards(up);
+
+  // Liegt das Handy quer, ohne dass sich das Bild mitdreht, zeigt die 20 zur Seite
+  const [upright, ...lying] = SIDES.map(towards).map((m) => ({ m, score: numberScore(f, m) }));
+  const other = lying.reduce((a, b) => (b.score > a.score ? b : a));
+  return other.score > MIN_NUMBER_SCORE && other.score > upright.score + MIN_NUMBER_LEAD ? other.m : upright.m;
+}
+
+/** Dreht die Lage so, dass die 20 möglichst nah am angetippten Bildpunkt liegt. */
+export function turnTo(H: Mat3, tapped: Point): Mat3 {
+  const p = apply(invert(H), tapped.x, tapped.y);
+  const steps = Math.round(toPolar(p).angle / 36);
+  return normalize(multiply(H, rotation(steps * 36)));
 }
 
 // --- 5. Kontrolle --------------------------------------------------------
@@ -441,8 +510,11 @@ export function refineCalibration(image: RgbaImage, start: Mat3): Calibration {
   return after >= before ? { H, confidence: after } : { H: start, confidence: before };
 }
 
-/** Sucht die Scheibe im ganzen Bild. Null, wenn nichts Passendes gefunden wurde. */
-export function findBoard(image: RgbaImage): Calibration | null {
+/**
+ * Sucht die Scheibe im ganzen Bild. Null, wenn nichts Passendes gefunden wurde.
+ * `up`: Richtung der 20 im Bild, falls sie schon bekannt ist.
+ */
+export function findBoard(image: RgbaImage, up?: Point): Calibration | null {
   const f = extractFeatures(image);
   let best: Calibration | null = null;
   for (const candidate of candidates(f)) {
@@ -456,7 +528,7 @@ export function findBoard(image: RgbaImage): Calibration | null {
       if (!plausible(f, next)) break;
       H = next;
     }
-    H = refineFeatures(f, orient(f, H), [8, 5, 3, 3]);
+    H = refineFeatures(f, orient(f, H, up), [8, 5, 3, 3]);
     const result = { H: normalize(H), confidence: confidence(f, H) };
     if (!best || result.confidence > best.confidence) best = result;
     if (best.confidence > 0.96) break;

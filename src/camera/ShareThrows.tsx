@@ -57,7 +57,7 @@ function ShareThrows({ saved }: { saved: number }) {
   };
 
   return (
-    <div className="rounded-xl bg-white/10 p-3 text-center text-sm text-gray-300">
+    <div className="panel p-3 text-center text-sm text-muted">
       <p>
         {count} Bilder nur auf diesem Handy gespeichert. Teile sie, um die Erkennung zu verbessern. Zu sehen
         sind das Board und was daneben hängt.
@@ -66,9 +66,7 @@ function ShareThrows({ saved }: { saved: number }) {
         <button
           onClick={pack ? share : prepare}
           disabled={busy}
-          className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-3 text-base font-bold text-white disabled:opacity-40 ${
-            pack ? 'bg-green-600' : 'bg-white/20'
-          }`}
+          className={`${pack ? 'btn-go' : 'btn'} flex-1 text-base`}
         >
           <Share2 size={18} />
           {busy
@@ -77,12 +75,12 @@ function ShareThrows({ saved }: { saved: number }) {
               ? `Jetzt senden (${Math.max(1, Math.round(pack.file.size / 1e6))} MB)`
               : 'Würfe teilen'}
         </button>
-        <button onClick={remove} aria-label="Gespeicherte Würfe löschen" className="rounded-lg bg-white/20 px-4 text-white">
+        <button onClick={remove} aria-label="Gespeicherte Würfe löschen" className="btn">
           <Trash2 size={18} />
         </button>
       </div>
       {message && (
-        <p role="status" className="mt-2 text-white">
+        <p role="status" className="mt-2 text-fg">
           {message}
         </p>
       )}

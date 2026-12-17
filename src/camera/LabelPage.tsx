@@ -91,24 +91,24 @@ function LabelPage() {
   };
 
   return (
-    <div className="min-h-screen bg-dark p-4 text-white">
+    <div className="min-h-dvh bg-dark p-4 text-white">
       <div className="mx-auto max-w-3xl">
         <div className="mb-3 flex items-center gap-3">
           <button
             onClick={() => (window.history.length > 1 ? window.history.back() : navigateTo('kamera'))}
             aria-label="Zurück"
-            className="rounded-lg bg-white/10 p-2"
+            className="rounded-lg bg-panel p-2"
           >
             <ArrowLeft size={20} />
           </button>
-          <h1 className="text-xl font-bold text-accent">Würfe prüfen</h1>
+          <h1 className="font-display text-3xl font-bold">Würfe prüfen</h1>
           {items && (
-            <span className="ml-auto text-sm text-gray-300">
+            <span className="ml-auto text-sm text-muted">
               {done}/{items.length} fertig
             </span>
           )}
         </div>
-        <label className="mb-3 flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-white/10 px-3 py-2 text-sm focus-within:ring-2">
+        <label className="mb-3 flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-panel px-3 py-2 text-sm focus-within:ring-2">
           <FolderOpen size={18} /> Geteilte Würfe öffnen
           <input
             type="file"
@@ -127,12 +127,12 @@ function LabelPage() {
           </p>
         )}
         {darts.length > 0 && (
-          <p className="mb-3 text-sm text-gray-300">
+          <p className="mb-3 text-sm text-muted">
             Feld aus der Spitze richtig berechnet: {correct} von {darts.length}
           </p>
         )}
         {played.total > 0 && (
-          <p className="mb-3 text-sm text-gray-300">
+          <p className="mb-3 text-sm text-muted">
             Im Spiel richtig gezählt: <b className="text-white">{played.right} von {played.total}</b> geprüften Würfen
           </p>
         )}
@@ -155,18 +155,18 @@ function LabelPage() {
                 onClick={() => setIndex(index - 1)}
                 disabled={index === 0}
                 aria-label="Vorheriges Bild"
-                className="rounded-lg bg-white/10 p-3 disabled:opacity-40"
+                className="rounded-lg bg-panel p-3 disabled:opacity-40"
               >
                 <ChevronLeft size={20} />
               </button>
-              <span className="text-sm text-gray-300">
+              <span className="text-sm text-muted">
                 Bild {index + 1} von {items.length}
               </span>
               <button
                 onClick={() => setIndex(index + 1)}
                 disabled={index === items.length - 1}
                 aria-label="Nächstes Bild"
-                className="rounded-lg bg-white/10 p-3 disabled:opacity-40"
+                className="rounded-lg bg-panel p-3 disabled:opacity-40"
               >
                 <ChevronRight size={20} />
               </button>
@@ -210,7 +210,7 @@ function GameNote({ game, onSave }: { game: NonNullable<Recording['game']>; onSa
       {quick && (
         <button
           onClick={() => onSave(quick.label)}
-          className="w-full rounded-lg bg-green-600 px-3 py-4 text-lg font-bold"
+          className="btn-go w-full"
         >
           {quick.text}
         </button>
@@ -302,7 +302,7 @@ function Editor({ item, before, onSave }: EditorProps) {
   };
 
   const cross = view.size / 40;
-  const button = 'rounded-lg bg-white/20 px-3 py-3 font-bold disabled:opacity-40';
+  const button = 'btn';
 
   return (
     <div className="space-y-3">
@@ -401,8 +401,8 @@ function Editor({ item, before, onSave }: EditorProps) {
         </div>
       )}
 
-      <div className="rounded-lg bg-white/10 p-3">
-        <p className="text-sm text-gray-300">
+      <div className="rounded-lg bg-panel p-3">
+        <p className="text-sm text-muted">
           {tip ? 'Berechnetes Feld' : 'Tippe dorthin, wo die Spitze im Board steckt.'}
         </p>
         {computed && (
@@ -411,12 +411,12 @@ function Editor({ item, before, onSave }: EditorProps) {
             {close && <span className="ml-3 text-sm font-normal text-yellow-300">knapp am Draht</span>}
           </p>
         )}
-        <label className="mt-2 block text-sm text-gray-300">
+        <label className="mt-2 block text-sm text-muted">
           Wirkliches Feld
           <select
             value={hit ? hitLabel(hit) : ''}
             onChange={(e) => setManual(FIELDS.find((f) => hitLabel(f) === e.target.value) ?? null)}
-            className="mt-1 w-full rounded-lg border border-white/30 bg-gray-800 px-3 py-2 text-base text-white"
+            className="mt-1 w-full rounded-lg border border-line bg-bg px-3 py-2 text-base text-white"
           >
             <option value="" disabled>
               Auswählen, falls die Spitze verdeckt ist
@@ -431,7 +431,7 @@ function Editor({ item, before, onSave }: EditorProps) {
       <button
         onClick={() => hit && onSave({ type: 'dart', tip, hit, computed: computed ?? null })}
         disabled={!hit}
-        className="w-full rounded-lg bg-green-600 px-3 py-4 text-lg font-bold disabled:opacity-40"
+        className="btn-go w-full"
       >
         Speichern und weiter
       </button>

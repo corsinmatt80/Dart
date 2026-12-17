@@ -23,7 +23,9 @@ export type BoardEvent = {
 /** Es genügt, jedes soundsovielte Pixel anzusehen. */
 const STEP = 4;
 /** Höchstens dieser Anteil des Boards darf vom leeren Board abweichen. */
-const MAX_EMPTY_DIFFERENCE = 0.004;
+const MAX_EMPTY_DIFFERENCE = 0.003;
+/** So viele Nachbarn müssen mit abweichen: Farbkanten flimmern nur punktweise, Darts sind Flächen. */
+const MIN_NEIGHBOURS = 2;
 /** Darunter könnte es auch der Schatten einer Hand sein. */
 const SURE_STRENGTH = 850;
 
@@ -41,8 +43,17 @@ function union(a: Box, b: Box): Box {
 export function occupied(empty: RgbaImage, image: RgbaImage, H: Mat3): number {
   const box = boardBounds(H, image.width, image.height, 0);
   const { solid } = difference(empty, image, box, STEP);
+  const changed = (x: number, y: number) =>
+    x >= 0 && y >= 0 && x < box.width && y < box.height && solid[y * box.width + x] > 20;
   let count = 0;
-  for (const v of solid) if (v > 20) count++;
+  for (let y = 0; y < box.height; y += STEP)
+    for (let x = 0; x < box.width; x += STEP) {
+      if (!changed(x, y)) continue;
+      let neighbours = 0;
+      for (const dy of [-STEP, 0, STEP])
+        for (const dx of [-STEP, 0, STEP]) if ((dx || dy) && changed(x + dx, y + dy)) neighbours++;
+      if (neighbours >= MIN_NEIGHBOURS) count++;
+    }
   return (count * STEP * STEP) / (box.width * box.height);
 }
 

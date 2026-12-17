@@ -3,82 +3,62 @@ import { HitData } from '../games/types';
 
 interface DartInputProps {
   onHit: (hit: HitData) => void;
-  onUndo?: () => void;
-  undoAvailable?: boolean;
   disabled?: boolean;
 }
 
-function DartInput({ onHit, onUndo, undoAvailable = false, disabled = false }: DartInputProps) {
-  const [selectedMultiplier, setSelectedMultiplier] = useState<1 | 2 | 3>(1);
+const MULTIPLIERS = [
+  { value: 1, label: 'Single' },
+  { value: 2, label: 'Double' },
+  { value: 3, label: 'Triple' },
+] as const;
 
-  const dartNumbers = Array.from({ length: 20 }, (_, i) => i + 1);
-
-  const hit = (value: number, multiplier: 1 | 2 | 3) =>
-    onHit({ value, multiplier, points: value * multiplier });
+function DartInput({ onHit, disabled = false }: DartInputProps) {
+  const [selected, setSelected] = useState<1 | 2 | 3>(1);
+  const hit = (value: number, multiplier: 1 | 2 | 3) => onHit({ value, multiplier, points: value * multiplier });
+  const prefix = { 1: '', 2: 'D', 3: 'T' }[selected];
 
   return (
-    <div className="w-full space-y-4 p-4 bg-gradient-to-b from-gray-900 to-black rounded-lg">
-      {/* Multiplier Selection */}
-      <div className="grid grid-cols-3 gap-3">
-        {([1, 2, 3] as const).map((mult) => (
+    <div className="space-y-2">
+      <div className="grid grid-cols-3 gap-1 rounded-xl border border-line bg-panel p-1">
+        {MULTIPLIERS.map(({ value, label }) => (
           <button
-            key={mult}
-            onClick={() => setSelectedMultiplier(mult)}
+            key={value}
+            onClick={() => setSelected(value)}
             disabled={disabled}
-            className={`py-3 px-3 rounded text-base font-bold transition ${
-              selectedMultiplier === mult
-                ? 'bg-gradient-to-r from-blue-600 to-purple-600 text-white ring-1 ring-yellow-400'
-                : 'bg-gray-700 hover:bg-gray-600 text-gray-200 disabled:opacity-50'
+            aria-pressed={selected === value}
+            className={`min-h-11 rounded-lg font-bold disabled:opacity-40 ${
+              selected === value ? 'bg-accent text-on-accent' : 'text-fg'
             }`}
           >
-            {mult}x
+            {label}
           </button>
         ))}
       </div>
-
-      {/* Dartscheibe Felder Grid - 5 Spalten */}
       <div className="grid grid-cols-5 gap-1.5">
-        {dartNumbers.map((num) => (
+        {Array.from({ length: 20 }, (_, i) => i + 1).map((n) => (
           <button
-            key={num}
-            onClick={() => hit(num, selectedMultiplier)}
+            key={n}
+            onClick={() => hit(n, selected)}
             disabled={disabled}
-            className="aspect-square bg-gradient-to-br from-gray-700 to-gray-800 hover:from-blue-600 hover:to-purple-600 text-white font-bold text-base rounded transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
+            aria-label={prefix + n}
+            className="btn px-0 font-display text-2xl"
           >
-            {num}
+            <span>
+              {prefix && <span className="text-base text-accent">{prefix}</span>}
+              {n}
+            </span>
           </button>
         ))}
       </div>
-
-      {/* Bull Options - kompakt */}
-      <div className="grid grid-cols-4 gap-2">
-        <button
-          onClick={() => hit(25, 1)}
-          disabled={disabled}
-          className="py-3 bg-red-600 hover:bg-red-700 text-white font-bold text-base rounded transition disabled:opacity-50"
-        >
-          25
-        </button>
-        <button
-          onClick={() => hit(25, 2)}
-          disabled={disabled}
-          className="py-3 bg-red-700 hover:bg-red-800 text-white font-bold text-base rounded transition disabled:opacity-50"
-        >
-          50
-        </button>
-        <button
-          onClick={() => hit(0, 1)}
-          disabled={disabled}
-          className="py-3 bg-gray-600 hover:bg-gray-500 text-white font-bold text-sm rounded transition disabled:opacity-50"
-        >
+      <div className="grid grid-cols-3 gap-1.5">
+        <button onClick={() => hit(0, 1)} disabled={disabled} className="btn px-1">
           Daneben
         </button>
-        <button
-          onClick={onUndo}
-          disabled={!undoAvailable}
-          className="py-3 bg-orange-600 hover:bg-orange-700 text-white font-bold text-sm rounded transition disabled:opacity-50"
-        >
-          ↶ Zurück
+        <button onClick={() => hit(25, 1)} disabled={disabled} className="btn px-1">
+          Bull 25
+        </button>
+        <button onClick={() => hit(25, 2)} disabled={disabled} className="btn px-1">
+          Bull 50
         </button>
       </div>
     </div>

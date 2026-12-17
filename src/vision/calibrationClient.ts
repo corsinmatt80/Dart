@@ -1,6 +1,6 @@
 import { Calibration, RgbaImage } from './calibrate';
 import type { CalibrationRequest, CalibrationResponse } from './calibration.worker';
-import { Mat3, multiply, normalize, scaling } from './homography';
+import { Mat3, Point, multiply, normalize, scaling } from './homography';
 
 /** Rechnet die Kalibrierung in einem Worker, damit das Kamerabild flüssig bleibt. */
 export class CalibrationClient {
@@ -23,14 +23,15 @@ export class CalibrationClient {
 
   /**
    * `scale` ist der Verkleinerungsfaktor des Bildes gegenüber dem Video.
-   * `start` und Ergebnis sind in Video-Pixeln.
+   * `start` und Ergebnis sind in Video-Pixeln, `up` ist die Richtung der 20.
    */
-  async run(image: RgbaImage, scale: number, start?: Mat3): Promise<Calibration | null> {
+  async run(image: RgbaImage, scale: number, start?: Mat3, up?: Point): Promise<Calibration | null> {
     const id = this.nextId++;
     const request: CalibrationRequest = {
       id,
       image: { data: image.data, width: image.width, height: image.height },
       start: start && normalize(multiply(scaling(scale), start)),
+      up,
     };
     const result = await new Promise<Calibration | null>((resolve) => {
       this.pending.set(id, resolve);

@@ -1,23 +1,29 @@
+const color = (name) => `rgb(var(--${name}) / <alpha-value>)`;
+
 /** @type {import('tailwindcss').Config} */
 export default {
-  content: [
-    "./index.html",
-    "./src/**/*.{js,ts,jsx,tsx}",
-  ],
+  content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {
+      // Die Werte stehen in src/styles/global.css; jedes Spiel setzt dort seine eigenen
       colors: {
-        primary: '#1e40af',
-        accent: '#f59e0b',
-        success: '#10b981',
-        danger: '#ef4444',
-        dark: '#0f172a',
+        bg: color('bg'),
+        panel: color('panel'),
+        line: color('line'),
+        fg: color('fg'),
+        muted: color('muted'),
+        accent: color('accent'),
+        'on-accent': color('on-accent'),
+        go: 'rgb(23 122 67 / <alpha-value>)',
+        signal: 'rgb(245 196 48 / <alpha-value>)',
+        stop: 'rgb(196 40 32 / <alpha-value>)',
+        dark: color('bg'),
       },
-      animation: {
-        'pulse-subtle': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
-        'bounce-soft': 'bounce 2s infinite',
-      }
+      fontFamily: {
+        sans: ['Barlow', 'system-ui', 'sans-serif'],
+        display: ['var(--display)', '"Barlow Condensed"', 'system-ui', 'sans-serif'],
+      },
     },
   },
   plugins: [],
-}
+};

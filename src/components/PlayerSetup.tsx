@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useAppStore } from '../store/appStore';
 import { getRouteFromHash, navigateToMenu } from '../lib/navigation';
 import { MAX_PLAYERS, MIN_PLAYERS } from '../games/types';
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 
 function generateUUID(): string {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
@@ -62,62 +62,59 @@ function PlayerSetup() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-dark via-blue-900 to-dark flex items-center justify-center p-4">
-      <div className="w-full max-w-md">
-        <h1 className="text-4xl font-bold text-center mb-2 text-accent">Dart Game Hub</h1>
-        <p className="text-center text-gray-400 mb-8">Namen der Spieler eingeben</p>
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col px-4 pb-6 pt-6">
+      <h1 className="font-display text-5xl font-bold leading-none">Wer spielt mit?</h1>
+      <p className="mb-6 mt-2 text-muted">In dieser Reihenfolge wird geworfen.</p>
 
-        <div className="bg-white/10 backdrop-blur-md rounded-lg p-6 space-y-4">
-          {playerNames.map((name, index) => (
-            <div key={index} className="flex gap-2">
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => updatePlayerName(index, e.target.value)}
-                className="flex-1 min-w-0 px-4 py-2 bg-white/20 text-white placeholder-gray-400 rounded-lg border border-white/30 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/50"
-                placeholder={`Spieler ${index + 1}`}
-                aria-label={`Name von Spieler ${index + 1}`}
-              />
-              <button
-                onClick={() => removePlayer(index)}
-                disabled={playerNames.length <= MIN_PLAYERS}
-                aria-label={`${name || `Spieler ${index + 1}`} entfernen`}
-                className="px-3 py-2 bg-danger/80 hover:bg-danger disabled:bg-gray-600 rounded-lg transition text-white"
-              >
-                <Trash2 size={18} />
-              </button>
-            </div>
-          ))}
-
-          <div className="flex gap-2">
+      <ol className="space-y-2">
+        {playerNames.map((name, index) => (
+          <li key={index} className="flex items-center gap-2">
+            <span className="w-7 shrink-0 text-center font-display text-3xl font-bold text-accent">{index + 1}</span>
             <input
               type="text"
-              value={newPlayerName}
-              onChange={(e) => setNewPlayerName(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && addPlayer()}
-              className="flex-1 min-w-0 px-4 py-2 bg-white/20 text-white placeholder-gray-400 rounded-lg border border-white/30 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/50"
-              disabled={isFull}
-              placeholder={isFull ? `Höchstens ${MAX_PLAYERS} Spieler` : 'Weiterer Spieler …'}
-              aria-label="Weiterer Spieler"
+              value={name}
+              onChange={(e) => updatePlayerName(index, e.target.value)}
+              className="field"
+              placeholder={`Spieler ${index + 1}`}
+              aria-label={`Name von Spieler ${index + 1}`}
             />
             <button
-              onClick={addPlayer}
-              disabled={isFull}
-              className="px-4 py-2 bg-success/80 hover:bg-success rounded-lg transition text-white font-medium flex items-center gap-2"
+              onClick={() => removePlayer(index)}
+              disabled={playerNames.length <= MIN_PLAYERS}
+              aria-label={`${name || `Spieler ${index + 1}`} entfernen`}
+              className="icon-btn text-muted disabled:opacity-30"
             >
-              <Plus size={18} /> Hinzufügen
+              <X size={22} />
             </button>
-          </div>
-        </div>
+          </li>
+        ))}
+        <li className="flex items-center gap-2 pt-2">
+          <span className="w-7 shrink-0" />
+          <input
+            type="text"
+            value={newPlayerName}
+            onChange={(e) => setNewPlayerName(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && addPlayer()}
+            className="field border-dashed"
+            disabled={isFull}
+            placeholder={isFull ? `Höchstens ${MAX_PLAYERS} Spieler` : 'Weiterer Name'}
+            aria-label="Weiterer Spieler"
+          />
+          <button
+            onClick={addPlayer}
+            disabled={isFull || !newPlayerName.trim()}
+            aria-label="Hinzufügen"
+            className="icon-btn border border-line bg-panel disabled:opacity-40"
+          >
+            <Plus size={22} />
+          </button>
+        </li>
+      </ol>
 
-        <button
-          onClick={savePlayers}
-          className="w-full mt-8 px-6 py-3 bg-gradient-to-r from-primary to-accent hover:from-primary/80 hover:to-accent/80 rounded-lg font-bold text-white text-lg transition transform hover:scale-105"
-        >
-          Weiter zur Spielauswahl
-        </button>
-      </div>
-    </div>
+      <button onClick={savePlayers} className="btn-go mt-8 w-full">
+        Weiter zur Spielauswahl
+      </button>
+    </main>
   );
 }
 

@@ -1,8 +1,9 @@
-import { Play, Smartphone, Users } from 'lucide-react';
+import { Camera, ChevronRight, LucideIcon, Monitor, Play, Tags, Users } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
 import { navigateTo } from '../lib/navigation';
 import { GameType } from '../games/types';
 import { GAME_TYPES, gameRegistry } from '../games/registry';
+import Motif from '../games/Motif';
 
 function GameMenu() {
   const players = useAppStore((s) => s.players);
@@ -20,94 +21,83 @@ function GameMenu() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-dark via-blue-900 to-dark flex items-center justify-center p-4">
-      <div className="w-full max-w-2xl">
-        <h1 className="text-4xl font-bold text-center mb-2 text-accent">Spielauswahl</h1>
-        <p className="text-center text-gray-400 mb-12">Wähle dein Dart-Spiel</p>
+    <main className="mx-auto min-h-dvh max-w-3xl px-4 pb-8 pt-6">
+      <h1 className="mb-4 font-display text-5xl font-bold leading-none">Was spielt ihr?</h1>
 
-        {running && (
-          <button
-            onClick={() => navigateTo(running.type)}
-            className="w-full bg-green-600/40 border border-green-400 rounded-lg p-4 mb-4 text-left hover:bg-green-600/60 transition flex items-center gap-3"
-          >
-            <Play className="text-green-300 shrink-0" size={24} />
-            <span>
-              <span className="block text-white font-bold">
-                {gameRegistry[running.type].title} fortsetzen
-              </span>
-              <span className="block text-green-200 text-sm">
-                {running.players[running.currentPlayerIndex].name} ist am Wurf
-              </span>
-            </span>
-          </button>
-        )}
+      <button onClick={() => navigateTo('players')} className="btn mb-4 w-full justify-start text-left">
+        <Users size={20} className="shrink-0" />
+        <span className="min-w-0 flex-1 truncate">{players.map((p) => p.name).join(', ')}</span>
+        <span className="shrink-0 text-muted">Ändern</span>
+      </button>
 
-        {/* Handy-Kamera verbinden */}
+      {running && (
         <button
-          onClick={() => navigateTo('connect')}
-          className="w-full bg-blue-600/30 border border-blue-500 rounded-lg p-4 mb-8 text-left hover:bg-blue-600/50 transition flex items-center gap-3"
+          data-world={running.type}
+          onClick={() => navigateTo(running.type)}
+          className="mb-4 flex w-full items-center gap-4 rounded-2xl border-2 border-accent p-4 text-left active:scale-[0.98]"
         >
-          <Smartphone className="text-blue-400" size={24} />
-          <div className="flex-1">
-            <h3 className="text-white font-bold">📱 Mit Handy-Kamera verbinden</h3>
-            <p className="text-blue-200 text-sm">
-              QR-Code anzeigen, mit dem Handy scannen — das Kamerabild wird hier live ausgewertet.
-            </p>
-          </div>
-        </button>
-
-        {import.meta.env.DEV && (
-          <button
-            onClick={() => navigateTo('kamera')}
-            className="w-full bg-purple-600/30 border border-purple-400 rounded-lg p-4 mb-8 text-left hover:bg-purple-600/50 transition"
-          >
-            <span className="block text-white font-bold">🧪 Kamera-Test (nur lokal)</span>
-            <span className="block text-purple-200 text-sm">
-              Board ausrichten und Testwürfe aufnehmen, direkt auf diesem Gerät.
+          <Play className="shrink-0 fill-accent text-accent" size={28} />
+          <span className="min-w-0">
+            <span className="block font-display text-2xl font-bold">{gameRegistry[running.type].title} fortsetzen</span>
+            <span className="block truncate text-muted">
+              {running.players[running.currentPlayerIndex].name} ist am Wurf
             </span>
-          </button>
-        )}
-
-        <div className="grid md:grid-cols-2 gap-6 mb-8">
-          {GAME_TYPES.map((type) => {
-            const { title, description, icon: Icon, colorClassName } = gameRegistry[type];
-            return (
-              <button
-                key={type}
-                onClick={() => selectGame(type)}
-                className="flex flex-col items-start text-left bg-white/10 backdrop-blur-md rounded-lg p-6 hover:bg-white/20 transition transform hover:scale-105 border border-white/30"
-              >
-                <Icon className={`${colorClassName} mb-4`} size={40} />
-                <span className="text-2xl font-bold text-white mb-2">{title}</span>
-                <span className="text-gray-300 mb-4">{description}</span>
-                <span className={`${colorClassName} font-semibold mt-auto`}>Spielen →</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <button
-          onClick={() => navigateTo('players')}
-          className="w-full px-6 py-3 bg-white/10 hover:bg-white/20 rounded-lg font-bold text-white transition flex items-center justify-center gap-2 border border-white/30"
-        >
-          <Users size={20} /> Spieler ändern
+          </span>
         </button>
+      )}
 
-        <div className="mt-8 bg-white/5 rounded-lg p-4 border border-white/20">
-          <p className="text-gray-400 text-sm mb-2">Spieler ({players.length})</p>
-          <div className="flex flex-wrap gap-2">
-            {players.map((player) => (
-              <span
-                key={player.id}
-                className="bg-accent/20 text-accent px-3 py-1 rounded-full text-sm"
-              >
-                {player.name}
-              </span>
-            ))}
-          </div>
-        </div>
+      <div className="grid grid-cols-2 gap-3">
+        {GAME_TYPES.map((type) => (
+          <button
+            key={type}
+            data-world={type}
+            onClick={() => selectGame(type)}
+            className="flex flex-col rounded-2xl border border-line p-4 text-left transition-transform active:scale-[0.97]"
+          >
+            <span className="mb-3 aspect-square w-3/4 max-w-36">
+              <Motif game={type} />
+            </span>
+            <span className="font-display text-4xl font-bold leading-none">{gameRegistry[type].title}</span>
+            <span className="mt-1 text-[15px] leading-snug text-muted">{gameRegistry[type].description}</span>
+          </button>
+        ))}
       </div>
-    </div>
+
+      <div className="mt-6 divide-y divide-line border-y border-line">
+        <MenuRow
+          icon={Monitor}
+          onClick={() => navigateTo('connect')}
+          title="Anzeige am Computer"
+          text="Kamerabild vom Handy auf diesem Bildschirm auswerten"
+        />
+        {import.meta.env.DEV && (
+          <>
+            <MenuRow icon={Tags} onClick={() => navigateTo('aufnahmen')} title="Würfe prüfen" text="Nur lokal" />
+            <MenuRow icon={Camera} onClick={() => navigateTo('kamera')} title="Testwürfe aufnehmen" text="Nur lokal" />
+          </>
+        )}
+      </div>
+    </main>
+  );
+}
+
+interface MenuRowProps {
+  icon: LucideIcon;
+  onClick: () => void;
+  title: string;
+  text: string;
+}
+
+function MenuRow({ icon: Icon, onClick, title, text }: MenuRowProps) {
+  return (
+    <button onClick={onClick} className="flex w-full items-center gap-3 py-3 text-left">
+      <Icon size={20} className="shrink-0 text-muted" />
+      <span className="flex-1">
+        <span className="block font-bold">{title}</span>
+        <span className="block text-sm text-muted">{text}</span>
+      </span>
+      <ChevronRight size={20} className="text-muted" />
+    </button>
   );
 }
 

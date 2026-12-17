@@ -1,9 +1,12 @@
-import { RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Play, Settings2, Tags } from 'lucide-react';
+import { ReactNode, RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, Crosshair, Menu, Play, Tags, X } from 'lucide-react';
 import DartInput from '../components/DartInput';
 import EventBanner from '../components/EventBanner';
 import GameOverModal from '../components/GameOverModal';
-import { Leaderboard } from '../games/cricket/CricketGame';
+import SoundButton from '../components/SoundButton';
+import GameBoard from '../games/GameBoard';
+import Motif from '../games/Motif';
+import Leaderboard from '../games/cricket/Leaderboard';
 import { GameState, logicFor } from '../games/logic';
 import { HitData, normalizeHit } from '../games/types';
 import { useGameActions } from '../hooks/useGameActions';
@@ -19,7 +22,6 @@ import type { Box } from '../vision/findTip';
 import type { BoardEvent } from '../vision/throwTracker';
 import type { TrackerRequest } from '../vision/tracker.worker';
 import { grabCrop, grabGray, zoneMask } from './frames';
-import CameraScore from './CameraScore';
 import ShareThrows from './ShareThrows';
 import { Turn, addDart, correctDart, isOver, newTurn, pull, removeDart, startTurn } from './turn';
 import { CameraInfo, useWakeLock } from './useCamera';
@@ -47,12 +49,9 @@ function PlayPanel(props: PlayPanelProps) {
   const state = useAppStore((s) => s.gameState);
   if (!state) {
     return (
-      <div className="rounded-xl bg-white/10 p-5 text-center text-white">
-        <p className="mb-4">Starte zuerst ein Spiel, dann geht es hier mit der Kamera weiter.</p>
-        <button
-          onClick={navigateToMenu}
-          className="w-full rounded-lg bg-green-600 px-4 py-4 text-lg font-bold"
-        >
+      <div className="relative z-10 flex min-h-dvh flex-col items-center justify-center gap-6 bg-bg p-6 text-center">
+        <p className="text-lg">Starte zuerst ein Spiel, dann geht es hier mit der Kamera weiter.</p>
+        <button onClick={navigateToMenu} className="btn-go w-full max-w-sm">
           Spiel auswählen
         </button>
       </div>
@@ -79,6 +78,7 @@ function CameraGame({
   const [lost, setLost] = useState(false);
   /** Welcher Dart gerade korrigiert wird; -1 = einen fehlenden ergänzen */
   const [editing, setEditing] = useState<number | null>(null);
+  const [menu, setMenu] = useState(false);
   const [turn, setTurnState] = useState<Turn>(() => newTurn());
   const turnRef = useRef(turn);
   const setTurn = useCallback((next: Turn) => {
@@ -190,6 +190,8 @@ function CameraGame({
 
     const timer = setInterval(() => {
       const video = videoRef.current;
+      // iOS hält das Bild an, wenn man kurz die App wechselt
+      if (video?.paused) void video.play().catch(() => {});
       if (!video?.videoWidth || video.paused) return;
       const change = detector.push(grabGray(video, rect, GRAY_SIZE), performance.now());
       setBoardState(detector.state);
@@ -248,192 +250,232 @@ function CameraGame({
 
   const thrower = state.players[turn.player];
   const over = isOver(turn);
-  const message = !prepared
-    ? '⏳ Board merken …'
+  const needsPull = turn.waiting || (over && !turn.pulled);
+  const status = !prepared
+    ? { text: 'Board merken …', className: 'bg-panel' }
     : lost
-      ? '🔎 Board nicht gefunden'
+      ? { text: 'Board nicht gefunden', className: 'bg-stop text-white' }
       : boardState === 'verdeckt'
-        ? '🧍 Jemand steht davor'
-        : turn.waiting || (over && !turn.pulled)
-          ? '✋ Darts ziehen'
+        ? { text: 'Jemand steht davor', className: 'bg-panel' }
+        : needsPull
+          ? { text: `Darts ziehen${thrower ? `, ${thrower.name}` : ''}`, className: 'bg-signal text-black' }
           : boardState === 'bewegung'
-            ? '👀 …'
-            : '🎯 Bereit, wirf!';
+            ? { text: 'Moment …', className: 'bg-panel' }
+            : { text: 'Wirf!', className: 'bg-go text-white' };
+  const turnPoints = turn.darts.reduce((sum, d) => sum + (d.counted ? d.hit.points : 0), 0);
+
+  const review = ON_MAC ? (
+    <div className="text-center text-sm text-muted">
+      <button
+        onClick={() => navigateTo('aufnahmen')}
+        disabled={waiting > 0 || saved === 0}
+        className="btn mb-1 w-full text-base"
+      >
+        <Tags size={18} /> Würfe prüfen
+      </button>
+      <p role="status">
+        {saved} Bilder auf dem Mac{waiting > 0 && `, ${waiting} warten`}
+        {saveError && ' (Mac nicht erreichbar, wird weiter versucht)'}
+      </p>
+    </div>
+  ) : (
+    <ShareThrows saved={stored} />
+  );
 
   if (!running) {
+    const first = state.players[state.currentPlayerIndex];
     return (
-      <div className="space-y-3 text-white">
-        <p className="rounded-xl bg-white/10 p-4">
-          Zieh alle Darts und geh aus dem Bild. Die App merkt sich zuerst das <b>leere Board</b>. Danach
-          einfach werfen: Gezählt wird von selbst, und nach dem Ziehen ist der Nächste dran.
-        </p>
-        <button
-          onClick={() => {
-            playSound('turn'); // schaltet auf iOS Ton und Sprache frei
-            const first = startTurn();
-            speak(`${state.players[first.player].name} ist dran`);
-            setTurn(first);
-            begin();
-            setRunning(true);
-          }}
-          className="flex w-full items-center justify-center gap-2 rounded-lg bg-green-600 px-4 py-5 text-xl font-bold"
-        >
-          <Play size={22} /> Board ist leer, los!
-        </button>
-        <button onClick={onRecalibrate} className="w-full rounded-lg bg-white/20 px-3 py-3 font-bold">
-          Neu ausrichten
-        </button>
-        {!ON_MAC && <ShareThrows saved={stored} />}
+      <div className="relative z-10 min-h-dvh bg-bg px-4 pb-6">
+        <div className="mx-auto flex min-h-[calc(100dvh-1.5rem)] max-w-md flex-col landscape:max-w-3xl">
+          <button onClick={() => navigateTo(state.type)} aria-label="Zurück zum Spiel" className="icon-btn -ml-2 mt-2">
+            <ArrowLeft size={24} />
+          </button>
+          <div className="my-auto flex flex-col items-center gap-6 py-6 text-center landscape:flex-row landscape:gap-8 landscape:py-2 landscape:text-left">
+            <div className="h-40 w-40 landscape:h-24 landscape:w-24">
+              <Motif game={state.type} killer={state.type === 'killer' ? state.players[state.currentPlayerIndex] : undefined} />
+            </div>
+            <div>
+              <p className="text-lg text-muted">Das Board ist ausgerichtet. Es beginnt</p>
+              <p className="break-words font-display text-6xl font-bold leading-none">{first.name}</p>
+            </div>
+            <p className="landscape:flex-1">
+              Zieh alle Darts und geh kurz aus dem Bild: Die App merkt sich zuerst das <b>leere Board</b>.
+            </p>
+          </div>
+          <div className="grid gap-2 landscape:grid-cols-2">
+            <button
+              onClick={() => {
+                playSound('turn'); // schaltet auf iOS Ton und Sprache frei
+                const next = startTurn();
+                speak(`${state.players[next.player].name} ist dran`);
+                setTurn(next);
+                begin();
+                setRunning(true);
+              }}
+              className="btn-go text-xl"
+            >
+              <Play size={22} /> Board ist leer, los!
+            </button>
+            <button onClick={onRecalibrate} className="btn">
+              <Crosshair size={18} /> Neu ausrichten
+            </button>
+            {!ON_MAC && <ShareThrows saved={stored} />}
+          </div>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-3 text-white">
-      <p role="status" className="text-center text-2xl font-black">
-        {message}
-      </p>
-      {lost && (
-        <p className="rounded-lg border border-yellow-400 bg-yellow-600/40 p-3 text-sm">
-          Steht jemand davor? Sonst wurde das Handy zu stark verschoben: zieh die Darts und richte neu aus.
-        </p>
-      )}
-      <EventBanner event={state.lastEvent} />
-
-      <CameraScore state={state} />
-
-      <div>
-        {turn.darts.length > 0 && thrower && (
-          <p className="mb-1 text-center text-sm text-gray-300">{thrower.name}: zum Korrigieren antippen</p>
-        )}
-        <div className="grid grid-cols-3 gap-2">
-          {Array.from({ length: Math.max(3, turn.darts.length) }, (_, i) => {
-            const dart = turn.darts[i];
-            if (!dart) {
-              return (
-                <div key={i} className="h-20 rounded-xl border border-dashed border-white/40" />
-              );
-            }
-            return (
-              <button
-                key={i}
-                onClick={() => setEditing(i)}
-                className={`h-20 rounded-xl text-3xl font-black ${
-                  dart.unsure ? 'bg-yellow-500 text-black' : 'bg-white/20'
-                } ${dart.counted ? '' : 'line-through opacity-50'}`}
-              >
-                {hitLabel(dart.hit) === 'Daneben' ? <span className="text-xl">Daneben</span> : hitLabel(dart.hit)}
-                {dart.unsure && <span className="block text-xs font-bold">bitte prüfen</span>}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 gap-2">
-        <button
-          onClick={() => setTurn(pull(turnRef.current))}
-          disabled={turn.pulled}
-          className="rounded-lg bg-white/20 px-3 py-3 font-bold disabled:opacity-40"
-        >
-          Nächster
-        </button>
-        <button
-          onClick={() => setEditing(-1)}
-          disabled={turn.waiting || (over && !turn.pulled)}
-          className="rounded-lg bg-white/20 px-3 py-3 font-bold disabled:opacity-40"
-        >
-          Dart eintragen
-        </button>
-        <button
-          onClick={onRecalibrate}
-          className="col-span-2 flex items-center justify-center gap-2 rounded-lg bg-white/20 px-3 py-3 font-bold"
-        >
-          <Settings2 size={18} /> Neu ausrichten
-        </button>
-      </div>
-
-      {ON_MAC ? (
-        <div className="rounded-xl bg-white/10 p-3 text-center text-sm text-gray-300">
-          <p role="status">
-            {saved} Bilder auf dem Mac{waiting > 0 && `, ${waiting} warten`}
-            {saveError && ' (Mac nicht erreichbar, wird weiter versucht)'}
+    <div className="relative z-10 flex h-dvh gap-2 bg-bg p-2 portrait:flex-col landscape:flex-row-reverse">
+      <div className="flex flex-col gap-2 landscape:w-64 landscape:shrink-0 lg:landscape:w-80 portrait:contents">
+        <div className="flex items-stretch gap-2 portrait:order-1">
+          <p
+            role="status"
+            className={`flex min-h-14 min-w-0 flex-1 items-center justify-center rounded-xl px-2 text-center font-display text-4xl font-bold leading-none transition-colors landscape:text-3xl ${status.className}`}
+          >
+            <span className="line-clamp-2 break-words">{status.text}</span>
           </p>
           <button
-            onClick={() => navigateTo('aufnahmen')}
-            disabled={waiting > 0 || saved === 0}
-            className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg bg-white/20 px-3 py-3 text-base font-bold text-white disabled:opacity-40"
+            onClick={() => setMenu(true)}
+            aria-label={saveError ? 'Menü, Speichern geht gerade nicht' : 'Menü'}
+            className="icon-btn relative h-auto w-14 border border-line bg-panel"
           >
-            <Tags size={18} /> Würfe prüfen
+            <Menu size={24} />
+            {saveError && <span className="absolute right-2 top-2 h-3 w-3 rounded-full bg-signal" />}
           </button>
         </div>
-      ) : (
-        <ShareThrows saved={stored} />
+
+        <div className="portrait:order-3 landscape:mt-auto">
+          <p className="mb-1 truncate text-center text-sm text-muted">
+            {turn.darts.length > 0 && thrower
+              ? `${thrower.name}${state.type === 'darts501' ? `, ${turnPoints} geworfen` : ''}. Falsch? Feld antippen`
+              : 'Deine Darts erscheinen hier'}
+          </p>
+          <div className="grid grid-cols-3 gap-2">
+            {Array.from({ length: Math.max(3, turn.darts.length) }, (_, i) => {
+              const dart = turn.darts[i];
+              if (!dart) return <div key={i} className="h-[4.5rem] rounded-xl border-2 border-dashed border-line" />;
+              const label = hitLabel(dart.hit);
+              return (
+                <button
+                  key={`${i}-${label}`}
+                  onClick={() => setEditing(i)}
+                  className={`land h-[4.5rem] min-w-0 rounded-xl border font-display font-bold leading-none ${
+                    dart.unsure ? 'border-signal bg-signal text-black' : 'border-line bg-panel'
+                  } ${dart.counted ? '' : 'line-through opacity-50'}`}
+                >
+                  <span className={label === 'Daneben' ? 'text-2xl' : 'text-5xl'}>{label}</span>
+                  {dart.unsure && <span className="block font-sans text-xs font-bold">bitte prüfen</span>}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 portrait:order-4">
+          <button
+            onClick={() => setEditing(-1)}
+            disabled={turn.waiting || (over && !turn.pulled)}
+            className="btn px-2 leading-tight"
+          >
+            Dart eintragen
+          </button>
+          <button onClick={() => setTurn(pull(turnRef.current))} disabled={turn.pulled} className="btn px-2">
+            Nächster
+          </button>
+        </div>
+      </div>
+
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 portrait:order-2">
+        {lost && (
+          <div className="flex items-center gap-3 rounded-xl border border-stop p-3 text-sm">
+            <p className="flex-1">Steht jemand davor? Sonst hat sich das Handy bewegt: Darts ziehen und neu ausrichten.</p>
+            <button onClick={onRecalibrate} className="btn shrink-0">
+              Ausrichten
+            </button>
+          </div>
+        )}
+        <EventBanner event={state.lastEvent} />
+        <div className="min-h-0 flex-1">
+          <GameBoard state={state} />
+        </div>
+      </div>
+
+      {menu && (
+        <Sheet label="Menü" onClose={() => setMenu(false)}>
+          <SoundButton className="btn" text />
+          <button onClick={onRecalibrate} className="btn">
+            <Crosshair size={18} /> Neu ausrichten
+          </button>
+          <button onClick={() => navigateTo(state.type)} className="btn">
+            Ohne Kamera weiterspielen
+          </button>
+          {review}
+          <button onClick={navigateToMenu} className="btn border-transparent bg-transparent">
+            Zurück zum Menü
+          </button>
+        </Sheet>
       )}
 
       {editing !== null && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Dart korrigieren"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+        <Sheet
+          label={editing < 0 ? 'Welches Feld?' : `Dart ${editing + 1}: Was war es wirklich?`}
+          onClose={() => setEditing(null)}
         >
-          <div className="max-h-full w-full max-w-md overflow-y-auto">
-            <p className="mb-2 text-center text-xl font-bold">
-              {editing < 0 ? 'Welches Feld?' : `Dart ${editing + 1}: Was war es wirklich?`}
-            </p>
-            <DartInput onHit={choose} />
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              <button
-                onClick={() => {
-                  correct(turnRef.current.darts[editing].recording, 'kein Dart');
-                  finishEdit(removeDart(turnRef.current, editing));
-                }}
-                disabled={editing < 0}
-                className="rounded-lg bg-red-600 px-3 py-3 font-bold disabled:opacity-40"
-              >
-                War kein Dart
-              </button>
-              <button onClick={() => setEditing(null)} className="rounded-lg bg-white/20 px-3 py-3 font-bold">
-                Abbrechen
-              </button>
-            </div>
-          </div>
-        </div>
+          <DartInput onHit={choose} />
+          {editing >= 0 && (
+            <button
+              onClick={() => {
+                correct(turnRef.current.darts[editing].recording, 'kein Dart');
+                finishEdit(removeDart(turnRef.current, editing));
+              }}
+              className="btn border-transparent bg-stop text-white"
+            >
+              War kein Dart
+            </button>
+          )}
+        </Sheet>
       )}
 
       {editing === null && (
         <GameOverModal state={state}>
           {state.type === 'cricket' && <Leaderboard state={state} />}
           {logicFor(state).nextLeg && (
-            <button
-              onClick={startNewLeg}
-              className="mb-2 w-full rounded-xl bg-blue-600 px-6 py-3 font-bold text-white"
-            >
-              🎯 Neues Leg starten
+            <button onClick={startNewLeg} className="btn-main">
+              Neues Leg starten
             </button>
           )}
-          <button
-            onClick={() => setEditing(turn.darts.map((d) => d.counted).lastIndexOf(true))}
-            className="mb-2 w-full rounded-xl bg-white/20 px-6 py-3 font-bold text-white"
-          >
+          <button onClick={() => setEditing(turn.darts.map((d) => d.counted).lastIndexOf(true))} className="btn">
             Letzten Dart korrigieren
           </button>
-          {ON_MAC ? (
-            <button
-              onClick={() => navigateTo('aufnahmen')}
-              disabled={waiting > 0 || saved === 0}
-              className="mb-2 w-full rounded-xl bg-white/20 px-6 py-3 font-bold text-white disabled:opacity-40"
-            >
-              Würfe prüfen
-            </button>
-          ) : (
-            <div className="mb-2">
-              <ShareThrows saved={stored} />
-            </div>
-          )}
+          {review}
         </GameOverModal>
       )}
+    </div>
+  );
+}
+
+/** Fenster, das von unten hereinkommt, in Daumennähe. */
+function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={label}
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+      onKeyDown={(e) => e.key === 'Escape' && onClose()}
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/70"
+    >
+      <div className="max-h-full w-full max-w-lg overflow-y-auto rounded-t-3xl border-t border-line bg-bg p-4 pb-6">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 className="font-display text-3xl font-bold leading-none">{label}</h2>
+          <button onClick={onClose} aria-label="Schliessen" autoFocus className="icon-btn">
+            <X size={24} />
+          </button>
+        </div>
+        <div className="grid gap-2">{children}</div>
+      </div>
     </div>
   );
 }

@@ -1,77 +1,196 @@
+@import '@fontsource/barlow/latin-500.css';
+@import '@fontsource/barlow/latin-700.css';
+@import '@fontsource/barlow-condensed/latin-700.css';
+@import '@fontsource/caveat-brush/latin-400.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* Grundfarben wie ein Dartboard: Schwarz, Sisal, Rot und Grün */
 :root {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
-    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
-    sans-serif;
+  --bg: 19 18 16;
+  --panel: 33 31 27;
+  --line: 66 61 53;
+  --fg: 245 236 217;
+  --muted: 178 168 149;
+  --accent: 226 66 50;
+  --on-accent: 255 255 255;
+  --display: 'Barlow Condensed';
+  color-scheme: dark;
+  font-family: Barlow, system-ui, sans-serif;
+  font-weight: 500;
   -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  -webkit-text-size-adjust: 100%;
 }
 
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
+/* Jedes Spiel hat seine eigene Welt. Der body zieht mit, damit auch der
+   Rand neben der Seite (Safari-Leisten, Überscrollen) dazu passt. */
+[data-world='darts501'],
+body:has(> #root > [data-world='darts501']) {
+  --bg: 12 12 13;
+  --panel: 28 28 30;
+  --line: 62 62 66;
+  --fg: 246 239 222;
+  --muted: 172 168 160;
+  --accent: 226 66 50;
+  --on-accent: 255 255 255;
 }
 
-body {
-  background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 50%, #0f172a 100%);
-  color: #ffffff;
-  min-height: 100vh;
+[data-world='killer'],
+body:has(> #root > [data-world='killer']) {
+  --bg: 17 11 14;
+  --panel: 37 25 30;
+  --line: 84 52 60;
+  --fg: 250 236 234;
+  --muted: 190 160 162;
+  --accent: 235 47 47;
+  --on-accent: 255 255 255;
+}
+
+/* Wer Killer ist, färbt den ganzen Bildschirm */
+[data-world='killer'][data-mood='killer'],
+body:has(> #root > [data-world='killer'][data-mood='killer']) {
+  --bg: 134 14 18;
+  --panel: 98 8 13;
+  --line: 190 62 60;
+  --fg: 255 243 238;
+  --muted: 248 196 188;
+  --accent: 255 214 74;
+  --on-accent: 40 6 6;
+}
+
+[data-world='cricket'],
+body:has(> #root > [data-world='cricket']) {
+  --bg: 35 47 43;
+  --panel: 46 60 55;
+  --line: 98 115 107;
+  --fg: 240 241 232;
+  --muted: 182 194 184;
+  --accent: 248 218 110;
+  --on-accent: 35 47 43;
+  --display: 'Caveat Brush';
+}
+
+[data-world='limbo'],
+body:has(> #root > [data-world='limbo']) {
+  --bg: 46 20 66;
+  --panel: 66 33 88;
+  --line: 118 76 140;
+  --fg: 255 240 226;
+  --muted: 214 182 214;
+  --accent: 255 148 84;
+  --on-accent: 46 20 66;
 }
 
 html,
-body {
-  height: 100%;
-}
-
+body,
 #root {
-  width: 100%;
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background-color: rgb(var(--bg));
+  color: rgb(var(--fg));
+}
+
+[data-world] {
+  background-color: rgb(var(--bg));
+  color: rgb(var(--fg));
+  transition: background-color 0.3s;
+}
+
+button,
+a {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 3px solid rgb(var(--accent));
+  outline-offset: 2px;
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-line bg-panel px-4 py-2 text-center font-bold text-fg transition-transform active:scale-[0.97] disabled:opacity-40 disabled:active:scale-100;
+  }
+  .btn-main {
+    @apply inline-flex min-h-14 items-center justify-center gap-2 rounded-xl bg-accent px-5 py-3 text-center text-lg font-bold text-on-accent transition-transform active:scale-[0.97] disabled:opacity-40 disabled:active:scale-100;
+  }
+  .btn-go {
+    @apply inline-flex min-h-14 items-center justify-center gap-2 rounded-xl bg-go px-5 py-3 text-center text-lg font-bold text-white transition-transform active:scale-[0.97] disabled:opacity-40 disabled:active:scale-100;
+  }
+  .icon-btn {
+    @apply inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-fg transition-transform active:scale-90;
+  }
+  .panel {
+    @apply rounded-2xl border border-line bg-panel;
+  }
+  .field {
+    @apply min-h-12 w-full min-w-0 rounded-xl border border-line bg-bg px-4 text-base text-fg placeholder:text-muted focus:border-accent focus:outline-none;
+  }
+}
+
+/* Die Spielstand-Anzeige richtet sich nach ihrem Platz, nicht nach dem Bildschirm:
+   bildschirmfüllend mit Kamera, kleiner über dem Eingabefeld. */
+.stage {
+  container: stage / size;
   height: 100%;
+  width: 100%;
+  min-height: 0;
 }
-
-/* Custom scrollbar */
-::-webkit-scrollbar {
-  width: 8px;
+.stage-split {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  gap: 0.5rem;
 }
-
-::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.1);
+.stage-others {
+  flex: none;
+  max-height: 32%;
+  overflow-y: auto;
 }
-
-::-webkit-scrollbar-thumb {
-  background: rgba(245, 158, 11, 0.5);
-  border-radius: 4px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(245, 158, 11, 0.7);
-}
-
-/* Smooth transitions */
-button {
-  transition: all 0.2s ease-in-out;
-}
-
-/* Glass morphism effect */
-.glass {
-  background: rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-}
-
-/* Animation utilities */
-@keyframes float {
-  0%, 100% {
-    transform: translateY(0px);
+@container stage (min-aspect-ratio: 5/4) {
+  .stage-split {
+    flex-direction: row;
+    gap: 1rem;
   }
-  50% {
-    transform: translateY(-10px);
+  .stage-others {
+    width: 34%;
+    max-height: 100%;
+  }
+  .stage-others > ul {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
+.hero {
+  container-type: size;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  position: relative;
+}
 
-.animate-float {
-  animation: float 3s ease-in-out infinite;
+@keyframes land {
+  from {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .land {
+    animation: land 0.25s cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

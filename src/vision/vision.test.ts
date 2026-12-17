@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import jpeg from 'jpeg-js';
 import { describe, expect, it } from 'vitest';
 import { hitAt, hitLabel, polar, viewQuality, wireDistance } from './board';
-import { MIN_CONFIDENCE, RgbaImage, findBoard, refineCalibration } from './calibrate';
+import { MIN_CONFIDENCE, RgbaImage, findBoard, refineCalibration, turnTo, upDirection } from './calibrate';
 import { ChangeDetector, GrayImage } from './changeDetector';
 import { dartDirection, findTip } from './findTip';
 import { ThrowTracker } from './throwTracker';
@@ -115,28 +115,54 @@ describe('findBoard', () => {
     expect(accuracy(found.H, truth)).toBeGreaterThan(0.99);
   });
 
-  it.each(['01', '02'])('erkennt das echte Foto %s', (name) => {
+  describe.each(['01', '02'])('echtes Foto %s', (name) => {
     const photo = jpeg.decode(readFileSync(`assets/dartboard-${name}.jpg`), {
       useTArray: true,
       maxMemoryUsageInMB: 1024,
     });
-    // Verkleinern und aufrecht drehen (das JPEG liegt auf der Seite)
-    const step = 4;
-    const width = Math.floor(photo.height / step);
-    const height = Math.floor(photo.width / step);
-    const data = new Uint8ClampedArray(width * height * 4);
-    for (let y = 0; y < height; y++)
-      for (let x = 0; x < width; x++) {
-        const from = ((photo.height - 1 - x * step) * photo.width + y * step) * 4;
-        data.set(photo.data.subarray(from, from + 4), (y * width + x) * 4);
-      }
-    const found = findBoard({ data, width, height })!;
-    expect(found.confidence).toBeGreaterThan(0.95);
-    // Die 20 ist auf beiden Fotos oben
-    const top = apply(found.H, 0, -170);
-    const bull = apply(found.H, 0, 0);
-    expect(top.y).toBeLessThan(bull.y - 300);
-    expect(Math.abs(top.x - bull.x)).toBeLessThan(60);
+    /** Verkleinert und um Vierteldrehungen im Uhrzeigersinn gedreht; das JPEG selbst liegt mit der 20 links. */
+    const turned = (quarters: number): RgbaImage => {
+      const step = 4;
+      const w = Math.floor(photo.width / step);
+      const h = Math.floor(photo.height / step);
+      const [width, height] = quarters % 2 ? [h, w] : [w, h];
+      const data = new Uint8ClampedArray(width * height * 4);
+      for (let y = 0; y < height; y++)
+        for (let x = 0; x < width; x++) {
+          const [u, v] = [[x, y], [y, h - 1 - x], [w - 1 - x, h - 1 - y], [w - 1 - y, x]][quarters];
+          const from = (v * photo.width + u) * step * 4;
+          data.set(photo.data.subarray(from, from + 4), (y * width + x) * 4);
+        }
+      return { data, width, height };
+    };
+
+    it.each([
+      ['oben', 1, 0, -1],
+      ['rechts', 2, 1, 0],
+      ['unten', 3, 0, 1],
+      ['links', 0, -1, 0],
+    ])('findet die 20 %s', (_, quarters, x, y) => {
+      const image = turned(quarters);
+      const found = findBoard(image)!;
+      expect(found.confidence).toBeGreaterThan(0.95);
+      const top = apply(found.H, 0, -170);
+      const bull = apply(found.H, 0, 0);
+      const length = Math.hypot(top.x - bull.x, top.y - bull.y);
+      expect(((top.x - bull.x) * x + (top.y - bull.y) * y) / length).toBeGreaterThan(0.95);
+    });
+  });
+
+  it('übernimmt die angetippte 20 und behält sie beim Weitersuchen', () => {
+    // Ohne Zahlen auf dem Board ist nicht zu erkennen, dass die Kamera liegt
+    const truth = camera(30, 5, 90, 1.3, 720, 960);
+    const image = render(truth, 720, 960);
+    const guess = findBoard(image)!;
+    expect(accuracy(guess.H, truth)).toBeLessThan(0.3);
+    const tap = apply(truth, 15, -190);
+    const turnedH = turnTo(guess.H, tap);
+    expect(accuracy(turnedH, truth)).toBeGreaterThan(0.95);
+    const again = findBoard(image, upDirection(turnedH, 720, 960))!;
+    expect(accuracy(again.H, truth)).toBeGreaterThan(0.95);
   });
 });
 
