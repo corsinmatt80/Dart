@@ -4,6 +4,7 @@ import GameHeader, { Badge } from '../../components/GameHeader';
 import GameOverModal from '../../components/GameOverModal';
 import EventBanner from '../../components/EventBanner';
 import ShotDots from '../../components/ShotDots';
+import { navigateTo } from '../../lib/navigation';
 import { useAppStore } from '../../store/appStore';
 import { Darts501GameState, OutMode } from './logic';
 
@@ -27,6 +28,14 @@ function Darts501Game({ state }: { state: Darts501GameState }) {
           <Badge className="bg-red-600/50 text-red-200">{OUT_LABELS[outMode]}</Badge>
         </GameHeader>
         <EventBanner event={state.lastEvent} />
+        {state.gamePhase === 'playing' && (
+          <button
+            onClick={() => navigateTo('spielen')}
+            className="mb-4 w-full rounded-xl bg-green-600 px-4 py-3 font-bold text-white"
+          >
+            📷 Mit der Kamera dieses Handys spielen (Testversion)
+          </button>
+        )}
 
         <div className="grid grid-cols-2 gap-4 mb-6">
           {state.players.map((player, index) => {

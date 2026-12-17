@@ -9,6 +9,7 @@ Die Treffererkennung per Handy-Kamera ist noch in Arbeit.
 ```bash
 npm install
 npm run dev        # Entwicklungsserver
+npm run dev:phone  # wie dev, aber im WLAN und per https fürs Handy (zeigt QR-Code)
 npm test           # Tests der Spiellogik und des Stores
 npm run lint
 npm run typecheck
@@ -17,6 +18,26 @@ npm run build      # prüft Typen und baut nach docs/
 
 `docs/` ist der fertige Build und wird mit eingecheckt. Der Basispfad ist `/Dart/`
 (siehe `vite.config.ts`).
+
+## Kamera am Handy testen
+
+Die automatische Erkennung ist im Aufbau und nur im Entwicklungsserver sichtbar.
+
+1. Mac und iPhone ins gleiche WLAN, dann `npm run dev:phone` starten.
+2. QR-Code scannen. Safari warnt einmalig vor dem selbst erstellten Zertifikat:
+   „Details einblenden“ → „öffne diese Website“.
+3. Handy aufstellen, **Kamera starten**, prüfen, ob die gelbe 20 auf der 20 liegt.
+4. **Aufnahme starten** und werfen. Bei jedem Ton liegt ein Bild in `training-data/` auf dem Mac.
+5. **Markieren**: auf jedem Bild die Dartspitze antippen. Das geht auch am Mac (`npm run dev`,
+   dann `http://localhost:5173/Dart/#/aufnahmen`). Der gelbe Kreis zeigt, was die Automatik findet.
+   „Stimmt genau“ nur drücken, wenn er wirklich auf dem Einstich sitzt, sonst selbst antippen.
+
+**501 mit Kamera (Testversion, auch auf der veröffentlichten Seite):** Spieler und 501 wie gewohnt einrichten, dann im Spiel auf „Mit der Kamera
+dieses Handys spielen“ tippen. Vor dem Start muss das Board leer sein. Gelbe Felder stecken nah am
+Draht oder waren verdeckt: antippen und bei Bedarf korrigieren. Lokal wird jeder Wurf samt Korrektur
+gespeichert und lässt sich danach über „Würfe prüfen“ bestätigen.
+
+`training-data/` ist von Git ausgeschlossen, weil darauf Privates zu sehen sein kann.
 
 ## Aufbau
 
@@ -27,7 +48,10 @@ npm run build      # prüft Typen und baut nach docs/
 | `src/games/logic.ts` | Verzeichnis aller Spielregeln (nutzt der Store) |
 | `src/games/registry.ts` | Verzeichnis aller Spielansichten (nutzen Menü und Routing) |
 | `src/store/appStore.ts` | Spielstand, Undo, Speicherung |
-| `src/pages`, `src/lib` | Kamera und Verbindung zum Handy |
+| `src/vision` | Board finden, Felder berechnen, neue Darts bemerken (ohne DOM, getestet) |
+| `src/camera` | Kamera-Seiten: ausrichten, aufnehmen, markieren |
+| `tools` | Vite-Plugins: Aufnahmen speichern, QR-Code |
+| `src/pages`, `src/lib` | Bisherige Kamera-Anbindung über den Desktop |
 
 ### Neues Spiel hinzufügen
 

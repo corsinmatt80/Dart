@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { useAppStore } from './store/appStore';
 import { getRouteFromHash, navigateToMenu } from './lib/navigation';
 import { GameType } from './games/types';
@@ -12,6 +12,11 @@ import './styles/global.css';
 
 // DesktopReceiver importiert die Navigation von hier
 export { navigateToMenu };
+
+const CameraPage = lazy(() => import('./camera/CameraPage'));
+// Aufnehmen und Prüfen brauchen den Mac als Speicher, daher nur im Entwicklungsserver
+const CAMERA_ROUTES = import.meta.env.DEV ? ['spielen', 'kamera', 'aufnahmen'] : ['spielen'];
+const LabelPage = import.meta.env.DEV ? lazy(() => import('./camera/LabelPage')) : null;
 
 /** Zeigt das laufende Spiel dieses Typs oder, falls keines läuft, dessen Setup. */
 function GameScreen<K extends GameType>({ type }: { type: K }) {
@@ -77,6 +82,18 @@ function App() {
 
   // Desktop-Empfaenger (zeigt QR, empfaengt Stream, fuehrt Detection aus)
   if (route === 'connect') return <DesktopReceiver />;
+
+  if (CAMERA_ROUTES.includes(route)) {
+    return (
+      <Suspense fallback={<p className="p-4 text-white">Lädt …</p>}>
+        {route === 'aufnahmen' && LabelPage ? (
+          <LabelPage />
+        ) : (
+          <CameraPage key={route} mode={route === 'spielen' ? 'spielen' : 'aufnehmen'} />
+        )}
+      </Suspense>
+    );
+  }
 
   if (!hasPlayers || route === 'players') return <PlayerSetup />;
   if (isGameType(route)) return <GameScreen key={route} type={route} />;

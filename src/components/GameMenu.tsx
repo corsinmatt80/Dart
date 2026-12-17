@@ -56,6 +56,18 @@ function GameMenu() {
           </div>
         </button>
 
+        {import.meta.env.DEV && (
+          <button
+            onClick={() => navigateTo('kamera')}
+            className="w-full bg-purple-600/30 border border-purple-400 rounded-lg p-4 mb-8 text-left hover:bg-purple-600/50 transition"
+          >
+            <span className="block text-white font-bold">🧪 Kamera-Test (nur lokal)</span>
+            <span className="block text-purple-200 text-sm">
+              Board ausrichten und Testwürfe aufnehmen, direkt auf diesem Gerät.
+            </span>
+          </button>
+        )}
+
         <div className="grid md:grid-cols-2 gap-6 mb-8">
           {GAME_TYPES.map((type) => {
             const { title, description, icon: Icon, colorClassName } = gameRegistry[type];

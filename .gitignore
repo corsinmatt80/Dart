@@ -29,3 +29,6 @@ assets/detection_out/
 *.njsproj
 *.sln
 *.sw?
+
+# Testaufnahmen der Kamera (können Privates zeigen)
+training-data/
