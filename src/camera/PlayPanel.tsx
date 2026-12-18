@@ -8,7 +8,7 @@ import GameBoard from '../games/GameBoard';
 import Motif from '../games/Motif';
 import Leaderboard from '../games/cricket/Leaderboard';
 import { GameState, logicFor } from '../games/logic';
-import { HitData, normalizeHit } from '../games/types';
+import { HitData } from '../games/types';
 import { useGameActions } from '../hooks/useGameActions';
 import { useSound } from '../hooks/useSound';
 import { useSpeak } from '../hooks/useSpeak';
@@ -114,7 +114,7 @@ function CameraGame({
 
   const handle = useCallback(
     (event: BoardEvent, scale: number, shot: Shot, final: boolean) => {
-      const { throwDart, speak, onMove } = handlers.current;
+      const { throwDart, onMove } = handlers.current;
       const p =
         event.type === 'dart' || event.type === 'unklar'
           ? apply(invert(event.H), event.found.tip.x, event.found.tip.y)
@@ -136,8 +136,8 @@ function CameraGame({
         if (event.gezogen) next = pull(next);
         next = addDart(next, hitAt(p!), wireDistance(p!) < CLOSE_MM, throwDart, recording);
       } else if (event.type === 'unklar' && final) {
-        next = addDart(next, normalizeHit({ value: 0, multiplier: 1 }), true, undefined, recording);
-        if (next !== turnRef.current) speak('Dart unklar, bitte antippen');
+        // Lieber das wahrscheinlichste Feld zählen als nachfragen: falsch lässt es sich antippen
+        next = addDart(next, hitAt(p!), true, throwDart, recording);
       }
       if (next !== turnRef.current) setTurn(next);
     },
