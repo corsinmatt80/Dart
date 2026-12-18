@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { GameType, Player, normalizeHit } from '../games/types';
 import { GameOptions, GameState, gameLogic, logicFor } from '../games/logic';
+import { Language, detectLanguage } from '../lib/i18n';
 
 /** So viele Undo-Schritte überleben einen Reload (begrenzt den localStorage-Bedarf). */
 const PERSISTED_HISTORY = 60;
@@ -24,6 +25,9 @@ interface AppStore {
 
   soundEnabled: boolean;
   toggleSound(): void;
+
+  language: Language;
+  setLanguage(language: Language): void;
 }
 
 export const useAppStore = create<AppStore>()(
@@ -33,6 +37,7 @@ export const useAppStore = create<AppStore>()(
       gameState: null,
       history: [],
       soundEnabled: true,
+      language: detectLanguage(),
 
       setPlayers: (players) => set({ players, gameState: null, history: [] }),
 
@@ -77,6 +82,7 @@ export const useAppStore = create<AppStore>()(
       clearGame: () => set({ gameState: null, history: [] }),
 
       toggleSound: () => set((s) => ({ soundEnabled: !s.soundEnabled })),
+      setLanguage: (language) => set({ language }),
     }),
     {
       name: 'dart-game-hub',
@@ -87,6 +93,7 @@ export const useAppStore = create<AppStore>()(
         gameState: s.gameState,
         history: s.history.slice(-PERSISTED_HISTORY),
         soundEnabled: s.soundEnabled,
+        language: s.language,
       }),
     }
   )

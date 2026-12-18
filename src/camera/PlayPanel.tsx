@@ -14,6 +14,7 @@ import { useSound } from '../hooks/useSound';
 import { useSpeak } from '../hooks/useSpeak';
 import { navigateTo, navigateToMenu } from '../lib/navigation';
 import { useAppStore } from '../store/appStore';
+import { tr, useT } from '../hooks/useT';
 import { boardBounds, hitAt, hitLabel, wireDistance } from '../vision/board';
 import { Calibration } from '../vision/calibrate';
 import { ChangeDetector, ChangeState, PullWatcher } from '../vision/changeDetector';
@@ -49,12 +50,18 @@ interface PlayPanelProps {
 
 function PlayPanel(props: PlayPanelProps) {
   const state = useAppStore((s) => s.gameState);
+  const t = useT();
   if (!state) {
     return (
       <div className="relative z-10 flex min-h-dvh flex-col items-center justify-center gap-6 bg-bg p-6 text-center">
-        <p className="text-lg">Starte zuerst ein Spiel, dann geht es hier mit der Kamera weiter.</p>
+        <p className="text-lg">
+          {t(
+            'Starte zuerst ein Spiel, dann geht es hier mit der Kamera weiter.',
+            'Start a game first, then continue here with the camera.'
+          )}
+        </p>
         <button onClick={navigateToMenu} className="btn-go w-full max-w-sm">
-          Spiel auswählen
+          {t('Spiel auswählen', 'Choose game')}
         </button>
       </div>
     );
@@ -73,6 +80,8 @@ function CameraGame({
   const { throwDart } = useGameActions();
   const { playSound } = useSound();
   const { speak } = useSpeak();
+  const t = useT();
+  const miss = t('Daneben', 'Miss');
   const startNewLeg = useAppStore((s) => s.startNewLeg);
   const before = useAppStore((s) => s.history[s.history.length - 1]);
   const handlers = useRef({ throwDart, speak, onMove });
@@ -99,7 +108,7 @@ function CameraGame({
     setTurn(next);
     const { gameState } = useAppStore.getState();
     if (gameState?.gamePhase === 'playing')
-      handlers.current.speak(`${gameState.players[gameState.currentPlayerIndex].name} ist dran`);
+      handlers.current.speak(dran(gameState.players[gameState.currentPlayerIndex].name));
   }, [setTurn]);
   useWakeLock(running);
   const { begin, save, correct, saved, waiting, error: saveError, stored } = useGameRecorder(info);
@@ -269,18 +278,18 @@ function CameraGame({
   const over = isOver(turn);
   const needsPull = turn.waiting || (over && !turn.pulled);
   const status = !prepared
-    ? { text: 'Board merken …', className: 'bg-panel' }
+    ? { text: t('Board merken …', 'Learning board …'), className: 'bg-panel' }
     : lost
-      ? { text: 'Board nicht gefunden', className: 'bg-stop text-white' }
+      ? { text: t('Board nicht gefunden', 'Board not found'), className: 'bg-stop text-white' }
       : turn.pulled
-        ? { text: `${current.name} ist dran`, className: 'bg-go text-white' }
+        ? { text: t(`${current.name} ist dran`, `${current.name}'s turn`), className: 'bg-go text-white' }
         : boardState === 'verdeckt'
-        ? { text: 'Jemand steht davor', className: 'bg-panel' }
+        ? { text: t('Jemand steht davor', 'Someone is in the way'), className: 'bg-panel' }
         : needsPull
-          ? { text: `Darts ziehen${thrower ? `, ${thrower.name}` : ''}`, className: 'bg-signal text-black' }
+          ? { text: t(`Darts ziehen${thrower ? `, ${thrower.name}` : ''}`, `Pull darts${thrower ? `, ${thrower.name}` : ''}`), className: 'bg-signal text-black' }
           : boardState === 'bewegung'
-            ? { text: 'Moment …', className: 'bg-panel' }
-            : { text: 'Wirf!', className: 'bg-go text-white' };
+            ? { text: t('Moment …', 'One moment …'), className: 'bg-panel' }
+            : { text: t('Wirf!', 'Throw!'), className: 'bg-go text-white' };
   const turnPoints = turn.darts.reduce((sum, d) => sum + (d.counted ? d.hit.points : 0), 0);
 
   const review = ON_MAC ? (
@@ -290,11 +299,12 @@ function CameraGame({
         disabled={waiting > 0 || saved === 0}
         className="btn mb-1 w-full text-base"
       >
-        <Tags size={18} /> Würfe prüfen
+        <Tags size={18} /> {t('Würfe prüfen', 'Review throws')}
       </button>
       <p role="status">
-        {saved} Bilder auf dem Mac{waiting > 0 && `, ${waiting} warten`}
-        {saveError && ' (Mac nicht erreichbar, wird weiter versucht)'}
+        {t(`${saved} Bilder auf dem Mac`, `${saved} images on the Mac`)}
+        {waiting > 0 && t(`, ${waiting} warten`, `, ${waiting} waiting`)}
+        {saveError && t(' (Mac nicht erreichbar, wird weiter versucht)', ' (Mac not reachable, retrying)')}
       </p>
     </div>
   ) : (
@@ -306,7 +316,7 @@ function CameraGame({
     return (
       <div className="relative z-10 min-h-dvh bg-bg px-4 pb-6">
         <div className="mx-auto flex min-h-[calc(100dvh-1.5rem)] max-w-md flex-col landscape:max-w-3xl">
-          <button onClick={() => navigateTo(state.type)} aria-label="Zurück zum Spiel" className="icon-btn -ml-2 mt-2">
+          <button onClick={() => navigateTo(state.type)} aria-label={t('Zurück zum Spiel', 'Back to game')} className="icon-btn -ml-2 mt-2">
             <ArrowLeft size={24} />
           </button>
           <div className="my-auto flex flex-col items-center gap-6 py-6 text-center landscape:flex-row landscape:gap-8 landscape:py-2 landscape:text-left">
@@ -314,11 +324,12 @@ function CameraGame({
               <Motif game={state.type} killer={state.type === 'killer' ? state.players[state.currentPlayerIndex] : undefined} />
             </div>
             <div>
-              <p className="text-lg text-muted">Das Board ist ausgerichtet. Es beginnt</p>
+              <p className="text-lg text-muted">{t('Das Board ist ausgerichtet. Es beginnt', 'The board is aligned. First up')}</p>
               <p className="break-words font-display text-6xl font-bold leading-none">{first.name}</p>
             </div>
             <p className="landscape:flex-1">
-              Zieh alle Darts und geh kurz aus dem Bild: Die App merkt sich zuerst das <b>leere Board</b>.
+              {t('Zieh alle Darts und geh kurz aus dem Bild: Die App merkt sich zuerst das ', 'Pull all darts and step out of view: the app first learns the ')}
+              <b>{t('leere Board', 'empty board')}</b>.
             </p>
           </div>
           <div className="grid gap-2 landscape:grid-cols-2">
@@ -326,17 +337,17 @@ function CameraGame({
               onClick={() => {
                 playSound('turn'); // schaltet auf iOS Ton und Sprache frei
                 const next = startTurn();
-                speak(`${state.players[next.player].name} ist dran`);
+                speak(dran(state.players[next.player].name));
                 setTurn(next);
                 begin();
                 setRunning(true);
               }}
               className="btn-go text-xl"
             >
-              <Play size={22} /> Board ist leer, los!
+              <Play size={22} /> {t('Board ist leer, los!', 'Board is empty, go!')}
             </button>
             <button onClick={onRecalibrate} className="btn">
-              <Crosshair size={18} /> Neu ausrichten
+              <Crosshair size={18} /> {t('Neu ausrichten', 'Realign')}
             </button>
             {!ON_MAC && <ShareThrows saved={stored} />}
           </div>
@@ -357,7 +368,7 @@ function CameraGame({
           </p>
           <button
             onClick={() => setMenu(true)}
-            aria-label={saveError ? 'Menü, Speichern geht gerade nicht' : 'Menü'}
+            aria-label={saveError ? t('Menü, Speichern geht gerade nicht', 'Menu, saving is not working') : t('Menü', 'Menu')}
             className="icon-btn relative h-auto w-14 border border-line bg-panel"
           >
             <Menu size={24} />
@@ -369,17 +380,20 @@ function CameraGame({
           {turn.pulled && turn.darts.length > 0 ? (
             <button onClick={() => setReviewing(true)} className="btn mb-1 w-full px-3 text-sm">
               <span className="truncate">
-                {thrower.name}: {turn.darts.map((d) => hitLabel(d.hit)).join(', ')}
+                {thrower.name}: {turn.darts.map((d) => hitLabel(d.hit, miss)).join(', ')}
               </span>
               <span className={`shrink-0 ${turn.darts.some((d) => d.unsure) ? 'text-signal' : 'text-muted'}`}>
-                {turn.darts.some((d) => d.unsure) ? 'Bitte prüfen' : 'Falsch?'}
+                {turn.darts.some((d) => d.unsure) ? t('Bitte prüfen', 'Please check') : t('Falsch?', 'Wrong?')}
               </span>
             </button>
           ) : (
             <p className="mb-1 truncate text-center text-sm text-muted">
               {slots.length > 0 && thrower
-                ? `${thrower.name}${state.type === 'darts501' ? `, ${turnPoints} geworfen` : ''}. Falsch? Feld antippen`
-                : 'Deine Darts erscheinen hier'}
+                ? t(
+                    `${thrower.name}${state.type === 'darts501' ? `, ${turnPoints} geworfen` : ''}. Falsch? Feld antippen`,
+                    `${thrower.name}${state.type === 'darts501' ? `, ${turnPoints} scored` : ''}. Wrong? Tap the dart`
+                  )
+                : t('Deine Darts erscheinen hier', 'Your darts appear here')}
             </p>
           )}
           <div className="grid grid-cols-3 gap-2">
@@ -399,10 +413,10 @@ function CameraGame({
             disabled={turn.waiting || (over && !turn.pulled)}
             className="btn px-2 leading-tight"
           >
-            Dart eintragen
+            {t('Dart eintragen', 'Add dart')}
           </button>
           <button onClick={nextPlayer} disabled={turn.pulled} className="btn px-2">
-            Nächster
+            {t('Nächster', 'Next')}
           </button>
         </div>
       </div>
@@ -410,9 +424,14 @@ function CameraGame({
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 portrait:order-2">
         {lost && (
           <div className="flex items-center gap-3 rounded-xl border border-stop p-3 text-sm">
-            <p className="flex-1">Steht jemand davor? Sonst hat sich das Handy bewegt: Darts ziehen und neu ausrichten.</p>
+            <p className="flex-1">
+              {t(
+                'Steht jemand davor? Sonst hat sich das Handy bewegt: Darts ziehen und neu ausrichten.',
+                'Is someone in the way? Otherwise the phone moved: pull the darts and realign.'
+              )}
+            </p>
             <button onClick={onRecalibrate} className="btn shrink-0">
-              Ausrichten
+              {t('Ausrichten', 'Align')}
             </button>
           </div>
         )}
@@ -424,23 +443,23 @@ function CameraGame({
       </div>
 
       {menu && (
-        <Sheet label="Menü" onClose={() => setMenu(false)}>
+        <Sheet label={t('Menü', 'Menu')} onClose={() => setMenu(false)}>
           <SoundButton className="btn" text />
           <button onClick={onRecalibrate} className="btn">
-            <Crosshair size={18} /> Neu ausrichten
+            <Crosshair size={18} /> {t('Neu ausrichten', 'Realign')}
           </button>
           <button onClick={() => navigateTo(state.type)} className="btn">
-            Ohne Kamera weiterspielen
+            {t('Ohne Kamera weiterspielen', 'Continue without camera')}
           </button>
           {review}
           <button onClick={navigateToMenu} className="btn border-transparent bg-transparent">
-            Zurück zum Menü
+            {t('Zurück zum Menü', 'Back to menu')}
           </button>
         </Sheet>
       )}
 
       {reviewing && turn.pulled && (
-        <Sheet label={`${thrower.name}: Welcher Dart stimmt nicht?`} onClose={() => setReviewing(false)}>
+        <Sheet label={t(`${thrower.name}: Welcher Dart stimmt nicht?`, `${thrower.name}: Which dart is wrong?`)} onClose={() => setReviewing(false)}>
           <div className="grid grid-cols-3 gap-2">
             {turn.darts.map((dart, i) => (
               <DartSlot
@@ -458,7 +477,7 @@ function CameraGame({
 
       {editing !== null && (
         <Sheet
-          label={editing < 0 ? 'Welches Feld?' : `Dart ${editing + 1}: Was war es wirklich?`}
+          label={editing < 0 ? t('Welches Feld?', 'Which field?') : t(`Dart ${editing + 1}: Was war es wirklich?`, `Dart ${editing + 1}: What was it really?`)}
           onClose={() => setEditing(null)}
         >
           <DartInput onHit={choose} />
@@ -470,7 +489,7 @@ function CameraGame({
               }}
               className="btn border-transparent bg-stop text-white"
             >
-              War kein Dart
+              {t('War kein Dart', 'Not a dart')}
             </button>
           )}
         </Sheet>
@@ -481,11 +500,11 @@ function CameraGame({
           {state.type === 'cricket' && <Leaderboard state={state} />}
           {logicFor(state).nextLeg && (
             <button onClick={startNewLeg} className="btn-main">
-              Neues Leg starten
+              {t('Neues Leg starten', 'Start new leg')}
             </button>
           )}
           <button onClick={() => setEditing(turn.darts.map((d) => d.counted).lastIndexOf(true))} className="btn">
-            Letzten Dart korrigieren
+            {t('Letzten Dart korrigieren', 'Correct last dart')}
           </button>
           {review}
         </GameOverModal>
@@ -494,9 +513,13 @@ function CameraGame({
   );
 }
 
+/** Ansage beim Spielerwechsel */
+const dran = (name: string) => tr(`${name} ist dran`, `${name}, you're up`);
+
 /** Ein erkannter Dart; antippen korrigiert ihn. */
 function DartSlot({ dart, onClick }: { dart: TurnDart; onClick: () => void }) {
-  const label = hitLabel(dart.hit);
+  const t = useT();
+  const label = hitLabel(dart.hit, t('Daneben', 'Miss'));
   return (
     <button
       onClick={onClick}
@@ -504,14 +527,15 @@ function DartSlot({ dart, onClick }: { dart: TurnDart; onClick: () => void }) {
         dart.unsure ? 'border-signal bg-signal text-black' : 'border-line bg-panel'
       } ${dart.counted ? '' : 'line-through opacity-50'}`}
     >
-      <span className={label === 'Daneben' ? 'text-2xl' : 'text-5xl'}>{label}</span>
-      {dart.unsure && <span className="block font-sans text-xs font-bold">bitte prüfen</span>}
+      <span className={dart.hit.value === 0 ? 'text-2xl' : 'text-5xl'}>{label}</span>
+      {dart.unsure && <span className="block font-sans text-xs font-bold">{t('bitte prüfen', 'please check')}</span>}
     </button>
   );
 }
 
 /** Fenster, das von unten hereinkommt, in Daumennähe. */
 function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
+  const t = useT();
   return (
     <div
       role="dialog"
@@ -524,7 +548,7 @@ function Sheet({ label, onClose, children }: { label: string; onClose: () => voi
       <div className="max-h-full w-full max-w-lg overflow-y-auto rounded-t-3xl border-t border-line bg-bg p-4 pb-6">
         <div className="mb-3 flex items-center justify-between gap-2">
           <h2 className="font-display text-3xl font-bold leading-none">{label}</h2>
-          <button onClick={onClose} aria-label="Schliessen" autoFocus className="icon-btn">
+          <button onClick={onClose} aria-label={t('Schliessen', 'Close')} autoFocus className="icon-btn">
             <X size={24} />
           </button>
         </div>

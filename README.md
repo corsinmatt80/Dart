@@ -58,7 +58,8 @@ teilen“ entsteht eine ZIP-Datei; am Mac unter `#/aufnahmen` mit „Geteilte W�
 | `src/styles/global.css` | Farben und Schrift je Spiel (`data-world`) und gemeinsame Bausteine |
 | `src/games/logic.ts` | Verzeichnis aller Spielregeln (nutzt der Store) |
 | `src/games/registry.ts` | Verzeichnis aller Spielansichten (nutzen Menü und Routing) |
-| `src/store/appStore.ts` | Spielstand, Undo, Speicherung |
+| `src/store/appStore.ts` | Spielstand, Undo, Speicherung, Sprache |
+| `src/hooks/useT.ts`, `src/lib/i18n.ts` | Deutsch/Englisch: Texte stehen direkt im Code als `t('Deutsch', 'English')` |
 | `src/vision` | Board finden, Felder berechnen, neue Darts bemerken (ohne DOM, getestet) |
 | `src/camera` | Kamera-Seiten: ausrichten, aufnehmen, markieren |
 | `tools` | Vite-Plugins: Aufnahmen speichern, QR-Code |
@@ -70,3 +71,4 @@ teilen“ entsteht eine ZIP-Datei; am Mac unter `#/aufnahmen` mit „Geteilte W�
 2. `src/games/<spiel>/logic.ts` mit `create` und `processHit` schreiben.
 3. Setup, Spielansicht und `*Board.tsx` anlegen, dazu `Motif.tsx`, `GameBoard.tsx` und die Farben in `global.css`.
 4. In `src/games/logic.ts` und `src/games/registry.ts` eintragen. Fehlt etwas, meldet es TypeScript.
+5. Alle Texte zweisprachig schreiben: `t('…', '…')` in Komponenten, `text('…', '…')` für Ansagen in den Regeln.

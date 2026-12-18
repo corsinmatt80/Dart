@@ -1,5 +1,6 @@
 import { ComponentType } from 'react';
 import { GameType } from './types';
+import { Text, text } from '../lib/i18n';
 import { GameOptions, GameStates } from './logic';
 import KillerSetup from './killer/KillerSetup';
 import KillerGame from './killer/KillerGame';
@@ -17,7 +18,7 @@ export interface SetupProps<K extends GameType> {
 
 export interface GameDefinition<K extends GameType> {
   title: string;
-  description: string;
+  description: Text;
   Setup: ComponentType<SetupProps<K>>;
   Game: ComponentType<{ state: GameStates[K] }>;
 }
@@ -26,25 +27,25 @@ export interface GameDefinition<K extends GameType> {
 export const gameRegistry: { [K in GameType]: GameDefinition<K> } = {
   killer: {
     title: 'Killer',
-    description: 'Triff dreimal deine Zahl, dann jag die anderen.',
+    description: text('Triff dreimal deine Zahl, dann jag die anderen.', 'Hit your number three times, then hunt the others.'),
     Setup: KillerSetup,
     Game: KillerGame,
   },
   darts501: {
     title: '501',
-    description: 'Spiel dich genau auf null herunter.',
+    description: text('Spiel dich genau auf null herunter.', 'Score your way down to exactly zero.'),
     Setup: Darts501Setup,
     Game: Darts501Game,
   },
   cricket: {
     title: 'Cricket',
-    description: 'Schliess deine Zahlen und gib den anderen die Punkte.',
+    description: text('Schliess deine Zahlen und gib den anderen die Punkte.', 'Close your numbers and give the points to the others.'),
     Setup: CricketSetup,
     Game: CricketGame,
   },
   limbo: {
     title: 'Limbo',
-    description: 'Bleib mit drei Darts unter der Latte.',
+    description: text('Bleib mit drei Darts unter der Latte.', 'Stay under the bar with three darts.'),
     Setup: LimboSetup,
     Game: LimboGame,
   },

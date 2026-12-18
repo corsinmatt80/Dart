@@ -59,8 +59,8 @@ export function wireDistance(p: Point): number {
   return best;
 }
 
-export function hitLabel(hit: { value: number; multiplier: number }): string {
-  if (hit.value === 0) return 'Daneben';
+export function hitLabel(hit: { value: number; multiplier: number }, miss = 'Daneben'): string {
+  if (hit.value === 0) return miss;
   if (hit.value === 25) return hit.multiplier === 2 ? 'Bullseye' : 'Bull';
   return `${['', '', 'D', 'T'][hit.multiplier]}${hit.value}`;
 }

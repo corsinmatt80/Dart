@@ -2,6 +2,7 @@ import { DARTS_PER_TURN } from '../types';
 import Others, { upcoming } from '../../components/Others';
 import { checkout } from './checkout';
 import { Darts501GameState } from './logic';
+import { useT } from '../../hooks/useT';
 
 const SEGMENTS = 20;
 
@@ -43,6 +44,7 @@ function Legs({ count, className }: { count: number; className: string }) {
 }
 
 function Darts501Board({ state }: { state: Darts501GameState }) {
+  const t = useT();
   const active = state.players[state.currentPlayerIndex];
   const way = active.hasStarted ? checkout(active.score, DARTS_PER_TURN - active.shots, state.options.outMode) : null;
   return (
@@ -60,7 +62,7 @@ function Darts501Board({ state }: { state: Darts501GameState }) {
                 {active.score}
               </text>
               <text x="100" y="158" textAnchor="middle" fontSize="17" className="fill-[#f5c430]">
-                {active.hasStarted ? way?.join('  ') : 'Double zum Start'}
+                {active.hasStarted ? way?.join('  ') : t('Double zum Start', 'Double to start')}
               </text>
             </svg>
           </div>

@@ -2,6 +2,7 @@ import { ReactNode } from 'react';
 import { ArrowLeft, Camera } from 'lucide-react';
 import { GameType } from '../games/types';
 import { navigateTo } from '../lib/navigation';
+import { useT } from '../hooks/useT';
 
 interface SetupLayoutProps {
   game: GameType;
@@ -13,11 +14,12 @@ interface SetupLayoutProps {
 }
 
 function SetupLayout({ game, title, motif, onStart, onBack, children }: SetupLayoutProps) {
+  const t = useT();
   return (
     <main data-world={game} className="min-h-dvh px-4 pb-6">
       <div className="mx-auto max-w-md">
         <header className="flex items-start justify-between pt-2">
-          <button onClick={onBack} aria-label="Zurück zum Menü" className="icon-btn -ml-2">
+          <button onClick={onBack} aria-label={t('Zurück zum Menü', 'Back to menu')} className="icon-btn -ml-2">
             <ArrowLeft size={24} />
           </button>
           <div className="h-28 w-28">{motif}</div>
@@ -34,10 +36,10 @@ function SetupLayout({ game, title, motif, onStart, onBack, children }: SetupLay
             }}
             className="btn-go"
           >
-            <Camera size={22} /> Mit Kamera spielen
+            <Camera size={22} /> {t('Mit Kamera spielen', 'Play with camera')}
           </button>
           <button onClick={onStart} className="btn">
-            Ohne Kamera, von Hand eintragen
+            {t('Ohne Kamera, von Hand eintragen', 'Without camera, enter by hand')}
           </button>
         </div>
       </div>

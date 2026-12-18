@@ -5,6 +5,7 @@ import { GameType } from './games/types';
 import { GameStates } from './games/logic';
 import { GameDefinition, gameRegistry, isGameType } from './games/registry';
 import PlayerSetup from './components/PlayerSetup';
+import { useT } from './hooks/useT';
 import GameMenu from './components/GameMenu';
 import PhoneCamera from './pages/PhoneCamera';
 import DesktopReceiver from './pages/DesktopReceiver';
@@ -33,7 +34,14 @@ function GameScreen<K extends GameType>({ type }: { type: K }) {
 function App() {
   const hasPlayers = useAppStore((s) => s.players.length > 0);
   const recordHit = useAppStore((s) => s.recordHit);
+  const language = useAppStore((s) => s.language);
+  const t = useT();
   const [route, setRoute] = useState(getRouteFromHash);
+
+  // Für Vorlesefunktionen und Silbentrennung
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
 
   useEffect(() => {
     const handleHashChange = () => setRoute(getRouteFromHash());
@@ -85,7 +93,7 @@ function App() {
 
   if (CAMERA_ROUTES.includes(route)) {
     return (
-      <Suspense fallback={<p className="p-4 text-white">Lädt …</p>}>
+      <Suspense fallback={<p className="p-4 text-white">{t('Lädt …', 'Loading …')}</p>}>
         {route === 'aufnahmen' && LabelPage ? (
           <LabelPage />
         ) : (

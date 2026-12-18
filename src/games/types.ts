@@ -1,3 +1,5 @@
+import { Text } from '../lib/i18n';
+
 export type GameType = 'killer' | 'darts501' | 'cricket' | 'limbo';
 
 /** Zahlen-Reihenfolge eines Standard-Dartboards im Uhrzeigersinn ab oben (20). */
@@ -32,7 +34,7 @@ export interface GameEvent {
   type: 'turnEnd' | 'bust' | 'kill' | 'win';
   playerName: string;
   /** Text für die Sprachansage. */
-  speech: string;
+  speech: Text;
 }
 
 export interface BaseGameState<P extends Player = Player> {

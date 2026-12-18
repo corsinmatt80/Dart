@@ -9,6 +9,7 @@ import EventBanner from './EventBanner';
 import GameOverModal from './GameOverModal';
 import ShotDots from './ShotDots';
 import SoundButton from './SoundButton';
+import { useT } from '../hooks/useT';
 
 interface GameLayoutProps {
   state: GameState;
@@ -27,6 +28,7 @@ interface GameLayoutProps {
 function GameLayout({ state, title, note, mood, board, input, gameOver }: GameLayoutProps) {
   const { throwDart, undoThrow } = useGameActions();
   const undoAvailable = useAppStore((s) => s.history.length > 0);
+  const t = useT();
   const playing = state.gamePhase === 'playing';
   const player = state.players[state.currentPlayerIndex];
 
@@ -34,7 +36,7 @@ function GameLayout({ state, title, note, mood, board, input, gameOver }: GameLa
     <main data-world={state.type} data-mood={mood} className="min-h-dvh px-3 pb-4">
       <div className="mx-auto flex max-w-6xl flex-col gap-2 landscape:h-dvh">
         <header className="flex items-center gap-1 pt-2">
-          <button onClick={navigateToMenu} aria-label="Zurück zum Menü" className="icon-btn -ml-2">
+          <button onClick={navigateToMenu} aria-label={t('Zurück zum Menü', 'Back to menu')} className="icon-btn -ml-2">
             <ArrowLeft size={24} />
           </button>
           <div className="min-w-0 flex-1">
@@ -44,7 +46,7 @@ function GameLayout({ state, title, note, mood, board, input, gameOver }: GameLa
           <SoundButton />
           {playing && (
             <button onClick={() => navigateTo('spielen')} className="btn min-h-11 border-transparent bg-go px-3 text-white">
-              <Camera size={20} /> Mit Kamera
+              <Camera size={20} /> {t('Mit Kamera', 'Camera')}
             </button>
           )}
         </header>
@@ -58,7 +60,7 @@ function GameLayout({ state, title, note, mood, board, input, gameOver }: GameLa
             <div className="flex items-center justify-between gap-2">
               <ShotDots shots={player.shots} />
               <button onClick={undoThrow} disabled={!undoAvailable} className="btn min-h-11">
-                <Undo2 size={18} /> Zurück
+                <Undo2 size={18} /> {t('Zurück', 'Undo')}
               </button>
             </div>
             {input ?? <DartInput onHit={throwDart} disabled={!playing} />}

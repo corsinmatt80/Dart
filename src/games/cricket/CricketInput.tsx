@@ -1,11 +1,13 @@
 import { Fragment } from 'react';
 import { HitData } from '../types';
 import { CRICKET_TARGETS } from './logic';
+import { useT } from '../../hooks/useT';
 
 const LABELS = { 1: 'Single', 2: 'Double', 3: 'Triple' } as const;
 
 /** Nur die Felder, die bei Cricket zählen; alles andere ist „Daneben“. */
 function CricketInput({ onHit, disabled = false }: { onHit: (hit: HitData) => void; disabled?: boolean }) {
+  const t = useT();
   const hit = (value: number, multiplier: 1 | 2 | 3) => onHit({ value, multiplier, points: value * multiplier });
   return (
     <div className="space-y-2">
@@ -32,7 +34,7 @@ function CricketInput({ onHit, disabled = false }: { onHit: (hit: HitData) => vo
         ))}
       </div>
       <button onClick={() => hit(0, 1)} disabled={disabled} className="btn w-full">
-        Daneben oder andere Zahl
+        {t('Daneben oder andere Zahl', 'Miss or other number')}
       </button>
     </div>
   );

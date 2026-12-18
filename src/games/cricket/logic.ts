@@ -1,5 +1,6 @@
 import { BaseGameState, DARTS_PER_TURN, GameLogic, HitData, Player } from '../types';
 import { deepClone } from '../../utils/clone';
+import { text } from '../../lib/i18n';
 
 /** Cut Throat Cricket: 15–20 und Bull; Punkte gehen an die Gegner. */
 export const CRICKET_TARGETS = [20, 19, 18, 17, 16, 15, 25] as const;
@@ -98,7 +99,7 @@ function processHit(state: CricketGameState, hit: HitData): CricketGameState {
   next.lastEvent = {
     type: 'turnEnd',
     playerName: current.name,
-    speech: `${current.points} Punkte`,
+    speech: text(`${current.points} Punkte`, `${current.points} points`),
   };
   next.currentPlayerIndex = nextIndex;
   next.players[nextIndex].shots = 0;
@@ -111,7 +112,7 @@ function finish(state: CricketGameState, winner: CricketPlayer): void {
   state.lastEvent = {
     type: 'win',
     playerName: winner.name,
-    speech: `${winner.name} gewinnt`,
+    speech: text(`${winner.name} gewinnt`, `${winner.name} wins`),
   };
 }
 

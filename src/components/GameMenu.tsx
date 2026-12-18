@@ -4,17 +4,20 @@ import { navigateTo } from '../lib/navigation';
 import { GameType } from '../games/types';
 import { GAME_TYPES, gameRegistry } from '../games/registry';
 import Motif from '../games/Motif';
+import { useT } from '../hooks/useT';
+import LanguageSwitch from './LanguageSwitch';
 
 function GameMenu() {
   const players = useAppStore((s) => s.players);
   const gameState = useAppStore((s) => s.gameState);
   const clearGame = useAppStore((s) => s.clearGame);
+  const t = useT();
   const running = gameState?.gamePhase === 'playing' ? gameState : null;
 
   const selectGame = (game: GameType) => {
     if (running) {
       const title = gameRegistry[running.type].title;
-      if (!window.confirm(`Das laufende ${title}-Spiel verwerfen und neu beginnen?`)) return;
+      if (!window.confirm(t(`Das laufende ${title}-Spiel verwerfen und neu beginnen?`, `Discard the current ${title} game and start over?`))) return;
     }
     clearGame();
     navigateTo(game);
@@ -22,12 +25,15 @@ function GameMenu() {
 
   return (
     <main className="mx-auto min-h-dvh max-w-3xl px-4 pb-8 pt-6">
-      <h1 className="mb-4 font-display text-5xl font-bold leading-none">Was spielt ihr?</h1>
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <h1 className="font-display text-5xl font-bold leading-none">{t('Was spielt ihr?', 'What are you playing?')}</h1>
+        <LanguageSwitch />
+      </div>
 
       <button onClick={() => navigateTo('players')} className="btn mb-4 w-full justify-start text-left">
         <Users size={20} className="shrink-0" />
         <span className="min-w-0 flex-1 truncate">{players.map((p) => p.name).join(', ')}</span>
-        <span className="shrink-0 text-muted">Ändern</span>
+        <span className="shrink-0 text-muted">{t('Ändern', 'Change')}</span>
       </button>
 
       {running && (
@@ -38,9 +44,9 @@ function GameMenu() {
         >
           <Play className="shrink-0 fill-accent text-accent" size={28} />
           <span className="min-w-0">
-            <span className="block font-display text-2xl font-bold">{gameRegistry[running.type].title} fortsetzen</span>
+            <span className="block font-display text-2xl font-bold">{t(`${gameRegistry[running.type].title} fortsetzen`, `Continue ${gameRegistry[running.type].title}`)}</span>
             <span className="block truncate text-muted">
-              {running.players[running.currentPlayerIndex].name} ist am Wurf
+              {t(`${running.players[running.currentPlayerIndex].name} ist am Wurf`, `${running.players[running.currentPlayerIndex].name} to throw`)}
             </span>
           </span>
         </button>
@@ -58,7 +64,7 @@ function GameMenu() {
               <Motif game={type} />
             </span>
             <span className="font-display text-4xl font-bold leading-none">{gameRegistry[type].title}</span>
-            <span className="mt-1 text-[15px] leading-snug text-muted">{gameRegistry[type].description}</span>
+            <span className="mt-1 text-[15px] leading-snug text-muted">{t(gameRegistry[type].description.de, gameRegistry[type].description.en)}</span>
           </button>
         ))}
       </div>
@@ -67,8 +73,8 @@ function GameMenu() {
         <MenuRow
           icon={Monitor}
           onClick={() => navigateTo('connect')}
-          title="Anzeige am Computer"
-          text="Kamerabild vom Handy auf diesem Bildschirm auswerten"
+          title={t('Anzeige am Computer', 'Computer display')}
+          text={t('Kamerabild vom Handy auf diesem Bildschirm auswerten', 'Analyse the phone camera on this screen')}
         />
         {import.meta.env.DEV && (
           <>

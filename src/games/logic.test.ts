@@ -78,7 +78,7 @@ describe('501', () => {
   it('wechselt nach drei Darts und sagt den Rest an', () => {
     const state = play(darts501Logic, start(), hit(20, 3), hit(20, 3), hit(20, 3));
     expect(state.currentPlayerIndex).toBe(1);
-    expect(state.lastEvent).toMatchObject({ type: 'turnEnd', speech: '321 Punkte' });
+    expect(state.lastEvent).toMatchObject({ type: 'turnEnd', speech: { de: '321 Punkte' } });
   });
 
   it('lässt im nächsten Leg den anderen Spieler beginnen und behält die Legs', () => {
@@ -169,7 +169,7 @@ describe('Limbo', () => {
     const state = play(limboLogic, start, MISS, hit(1), hit(1));
     expect(state.currentLimit).toBe(27);
     expect(state.currentPlayerIndex).toBe(1);
-    expect(state.lastEvent?.speech).toBe('27 Punkte');
+    expect(state.lastEvent?.speech.de).toBe('27 Punkte');
   });
 
   it('kostet am Limit ein Leben, setzt es zurück und beendet das Spiel', () => {

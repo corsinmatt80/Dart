@@ -1,5 +1,6 @@
 import { BaseGameState, DARTS_PER_TURN, GameLogic, HitData, Player } from '../types';
 import { deepClone } from '../../utils/clone';
+import { text } from '../../lib/i18n';
 
 /** Ein Fehlwurf zählt 25 Punkte, sonst wäre absichtliches Danebenwerfen optimal. */
 export const MISS_POINTS = 25;
@@ -65,15 +66,15 @@ function processHit(state: LimboGameState, hit: HitData): LimboGameState {
   if (total < next.currentLimit) {
     next.currentLimit = total;
     next.lastPlayerWhoSet = current.id;
-    next.lastEvent = { type: 'turnEnd', playerName: current.name, speech: `${total} Punkte` };
+    next.lastEvent = { type: 'turnEnd', playerName: current.name, speech: text(`${total} Punkte`, `${total} points`) };
   } else {
     current.lives -= 1;
     current.eliminated = current.lives <= 0;
     next.currentLimit = next.options.startLimit;
     next.lastPlayerWhoSet = null;
     next.lastEvent = current.eliminated
-      ? { type: 'kill', playerName: current.name, speech: `${current.name} ist raus` }
-      : { type: 'bust', playerName: current.name, speech: `${total} Punkte, ein Leben weniger` };
+      ? { type: 'kill', playerName: current.name, speech: text(`${current.name} ist raus`, `${current.name} is out`) }
+      : { type: 'bust', playerName: current.name, speech: text(`${total} Punkte, ein Leben weniger`, `${total} points, one life lost`) };
   }
 
   const alive = next.players.filter((p) => !p.eliminated);
@@ -83,7 +84,7 @@ function processHit(state: LimboGameState, hit: HitData): LimboGameState {
     next.lastEvent = {
       type: 'win',
       playerName: alive[0].name,
-      speech: `${alive[0].name} gewinnt`,
+      speech: text(`${alive[0].name} gewinnt`, `${alive[0].name} wins`),
     };
     return next;
   }

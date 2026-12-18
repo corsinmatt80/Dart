@@ -7,6 +7,7 @@ import { CalibrationClient } from '../vision/calibrationClient';
 import { Mat3, Point, apply, fromFourPoints, multiply, normalize, rotation } from '../vision/homography';
 import { grabFrame } from './frames';
 import BoardOverlay from './BoardOverlay';
+import { useT } from '../hooks/useT';
 
 const DETECT_SIZE = 1280;
 /** In Versuchen mit verkleinerten Aufnahmen zählte die Erkennung darunter merklich schlechter. */
@@ -23,28 +24,34 @@ interface CalibrationPanelProps {
   onDone: (calibration: Calibration) => void;
 }
 
-function hints({ H, confidence }: Calibration) {
+function hints({ H, confidence }: Calibration, t: (de: string, en: string) => string) {
   const { pxPerMm, tiltDeg } = viewQuality(H);
   const tripleWidth = pxPerMm * 8;
   const sharp = tripleWidth >= MIN_TRIPLE_PX;
   return [
     {
       ok: confidence >= MIN_CONFIDENCE,
-      text: `Muster passt zu ${Math.round(confidence * 100)} %`,
+      text: t(`Muster passt zu ${Math.round(confidence * 100)} %`, `Pattern matches ${Math.round(confidence * 100)} %`),
     },
     {
       ok: sharp,
       text:
         sharp
-          ? `Auflösung reicht (Triple-Ring ${tripleWidth.toFixed(0)} Pixel breit)`
-          : `Board zu klein (Triple-Ring nur ${tripleWidth.toFixed(0)} Pixel breit): näher ran`,
+          ? t(
+              `Auflösung reicht (Triple-Ring ${tripleWidth.toFixed(0)} Pixel breit)`,
+              `Resolution is fine (triple ring ${tripleWidth.toFixed(0)} pixels wide)`
+            )
+          : t(
+              `Board zu klein (Triple-Ring nur ${tripleWidth.toFixed(0)} Pixel breit): näher ran`,
+              `Board too small (triple ring only ${tripleWidth.toFixed(0)} pixels wide): move closer`
+            ),
     },
     {
       ok: tiltDeg <= 50,
       text:
         tiltDeg <= 50
-          ? `Blickwinkel ok (${tiltDeg.toFixed(0)}° schräg)`
-          : `Zu schräg (${tiltDeg.toFixed(0)}°): weiter nach vorne stellen`,
+          ? t(`Blickwinkel ok (${tiltDeg.toFixed(0)}° schräg)`, `Viewing angle ok (${tiltDeg.toFixed(0)}° off-axis)`)
+          : t(`Zu schräg (${tiltDeg.toFixed(0)}°): weiter nach vorne stellen`, `Too steep (${tiltDeg.toFixed(0)}°): move further to the front`),
     },
   ];
 }
@@ -53,6 +60,7 @@ function CalibrationPanel({ videoRef, overlay, client, initial, onDone }: Calibr
   const [calibration, setCalibration] = useState<Calibration | null>(initial);
   const [searching, setSearching] = useState(true);
   const [busy, setBusy] = useState(false);
+  const t = useT();
   // Wo die 20 ist: einmal angetippt oder übernommen, gilt es für die weitere Suche
   const up = useRef<Point>();
   const rememberUp = (H: Mat3) => {
@@ -150,7 +158,7 @@ function CalibrationPanel({ videoRef, overlay, client, initial, onDone }: Calibr
     if (H) setCalibration((c) => c && { ...c, H });
   };
 
-  const checks = calibration ? hints(calibration) : [];
+  const checks = calibration ? hints(calibration, t) : [];
   const video = videoRef.current;
   const direction = calibration && video && upDirection(calibration.H, video.videoWidth, video.videoHeight);
   const sideways = direction && Math.abs(direction.x) > Math.abs(direction.y);
@@ -197,28 +205,36 @@ function CalibrationPanel({ videoRef, overlay, client, initial, onDone }: Calibr
           {checks.map((c) => (
             <li key={c.text} className="flex gap-2">
               {c.ok ? (
-                <Check size={22} className="shrink-0 text-[#4ade80]" aria-label="In Ordnung:" />
+                <Check size={22} className="shrink-0 text-[#4ade80]" aria-label={t('In Ordnung:', 'OK:')} />
               ) : (
-                <AlertTriangle size={22} className="shrink-0 text-signal" aria-label="Achtung:" />
+                <AlertTriangle size={22} className="shrink-0 text-signal" aria-label={t('Achtung:', 'Warning:')} />
               )}
               {c.text}
             </li>
           ))}
           <li className="flex gap-2 font-bold">
             <Eye size={22} className="shrink-0 text-signal" aria-hidden />
-            Liegt die gelbe 20 wirklich auf der 20? Wenn nicht, tippe im Bild auf die 20.
+            {t(
+              'Liegt die gelbe 20 wirklich auf der 20? Wenn nicht, tippe im Bild auf die 20.',
+              'Is the yellow 20 really on the 20? If not, tap the 20 in the image.'
+            )}
           </li>
           {sideways && (
             <li className="flex gap-2">
               <RotateCw size={22} className="shrink-0 text-signal" aria-hidden />
-              Das Gerät liegt quer, der Bildschirm nicht. Zählen geht so. Damit auch die Anzeige
-              mitdreht, schalte im Kontrollzentrum die Ausrichtungssperre aus.
+              {t(
+                'Das Gerät liegt quer, der Bildschirm nicht. Zählen geht so. Damit auch die Anzeige mitdreht, schalte im Kontrollzentrum die Ausrichtungssperre aus.',
+                "The device is sideways but the screen isn't. Scoring still works. To rotate the display too, turn off the orientation lock in Control Center."
+              )}
             </li>
           )}
         </ul>
       ) : (
         <p className="panel p-4" role="status">
-          Suche das Board … Die ganze Scheibe muss im Bild sein, am besten ohne Darts.
+          {t(
+            'Suche das Board … Die ganze Scheibe muss im Bild sein, am besten ohne Darts.',
+            'Looking for the board … The whole board must be in view, ideally without darts.'
+          )}
         </p>
       )}
 
@@ -228,21 +244,21 @@ function CalibrationPanel({ videoRef, overlay, client, initial, onDone }: Calibr
             onClick={adjustByHand}
             className="btn col-span-2"
           >
-            Von Hand anpassen
+            {t('Von Hand anpassen', 'Adjust by hand')}
           </button>
         ) : (
           <>
             <button onClick={() => turn(-1)} className="btn">
-              <RotateCcw size={18} /> 20 nach links
+              <RotateCcw size={18} /> {t('20 nach links', '20 to the left')}
             </button>
             <button onClick={() => turn(1)} className="btn">
-              <RotateCw size={18} /> 20 nach rechts
+              <RotateCw size={18} /> {t('20 nach rechts', '20 to the right')}
             </button>
             <button onClick={snap} disabled={busy} className="btn">
-              <Magnet size={18} /> Einrasten
+              <Magnet size={18} /> {t('Einrasten', 'Snap')}
             </button>
             <button onClick={() => setSearching(true)} className="btn">
-              <ScanSearch size={18} /> Neu suchen
+              <ScanSearch size={18} /> {t('Neu suchen', 'Search again')}
             </button>
           </>
         )}
@@ -251,7 +267,7 @@ function CalibrationPanel({ videoRef, overlay, client, initial, onDone }: Calibr
           disabled={!calibration || busy}
           className="btn-go col-span-2"
         >
-          <Check size={20} /> Passt, übernehmen
+          <Check size={20} /> {t('Passt, übernehmen', 'Looks good, use it')}
         </button>
       </div>
     </div>

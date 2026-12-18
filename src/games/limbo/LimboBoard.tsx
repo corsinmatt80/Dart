@@ -2,10 +2,12 @@ import { Heart } from 'lucide-react';
 import Others, { upcoming } from '../../components/Others';
 import { DARTS_PER_TURN } from '../types';
 import { LimboGameState, throwTotal } from './logic';
+import { useT } from '../../hooks/useT';
 
 function Lives({ lives, max, size }: { lives: number; max: number; size: number }) {
+  const t = useT();
   return (
-    <span className="flex gap-1" role="img" aria-label={`${lives} von ${max} Leben`}>
+    <span className="flex gap-1" role="img" aria-label={t(`${lives} von ${max} Leben`, `${lives} of ${max} lives`)}>
       {Array.from({ length: max }, (_, i) => (
         <Heart key={i} size={size} className={i < lives ? 'fill-accent text-accent' : 'text-line'} />
       ))}
@@ -15,6 +17,7 @@ function Lives({ lives, max, size }: { lives: number; max: number; size: number 
 
 /** Die Latte liegt so hoch wie das Limit; die geworfenen Punkte steigen ihr entgegen. */
 function LimboBoard({ state }: { state: LimboGameState }) {
+  const t = useT();
   const active = state.players[state.currentPlayerIndex];
   const { currentLimit: limit, options } = state;
   const total = throwTotal(active);
@@ -50,15 +53,18 @@ function LimboBoard({ state }: { state: LimboGameState }) {
               style={high ? { top: `calc(100% - ${height(limit)} + 16px)` } : { bottom: `calc(${height(limit)} + 16px)` }}
             >
               <span className="text-[max(1rem,5cqh)] font-bold">
-                Wirf unter{setter && setter.id !== active.id && <span className="font-medium"> (von {setter.name})</span>}
+                {t('Wirf unter', 'Throw under')}
+                {setter && setter.id !== active.id && (
+                  <span className="font-medium"> ({t('von', 'by')} {setter.name})</span>
+                )}
               </span>
               <span className="font-display text-[min(36cqh,60cqw)] font-bold leading-[0.95]">{limit}</span>
               <span className="text-[max(1.1rem,6.5cqh)] font-bold">
                 {active.shots === 0
                   ? `${DARTS_PER_TURN} Darts`
                   : left < 0
-                    ? `${total}, zu viel!`
-                    : `${total} geworfen, ${left} frei`}
+                    ? t(`${total}, zu viel!`, `${total}, too many!`)
+                    : t(`${total} geworfen, ${left} frei`, `${total} thrown, ${left} to go`)}
               </span>
             </div>
           </div>

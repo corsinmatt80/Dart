@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAppStore } from '../store/appStore';
 import { getRouteFromHash, navigateToMenu } from '../lib/navigation';
 import { MAX_PLAYERS, MIN_PLAYERS } from '../games/types';
 import { Plus, X } from 'lucide-react';
+import { useT, tr } from '../hooks/useT';
+import LanguageSwitch from './LanguageSwitch';
 
 function generateUUID(): string {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
@@ -14,10 +16,19 @@ function generateUUID(): string {
 
 function PlayerSetup() {
   const { players: savedPlayers, setPlayers, gameState } = useAppStore();
+  const t = useT();
   const [playerNames, setPlayerNames] = useState<string[]>(() =>
-    savedPlayers.length > 0 ? savedPlayers.map((p) => p.name) : ['Spieler 1', 'Spieler 2']
+    savedPlayers.length > 0 ? savedPlayers.map((p) => p.name) : [1, 2].map((n) => tr(`Spieler ${n}`, `Player ${n}`))
   );
   const [newPlayerName, setNewPlayerName] = useState('');
+  const language = useAppStore((s) => s.language);
+
+  // Unveränderte Vorschläge wie „Spieler 1“ wechseln mit der Sprache
+  useEffect(() => {
+    setPlayerNames((names) =>
+      names.map((name) => name.replace(/^(?:Spieler|Player) (\d+)$/, (_, n) => tr(`Spieler ${n}`, `Player ${n}`)))
+    );
+  }, [language]);
 
   const isFull = playerNames.length >= MAX_PLAYERS;
 
@@ -48,12 +59,12 @@ function PlayerSetup() {
       .map((name) => ({ id: generateUUID(), name }));
 
     if (players.length < MIN_PLAYERS) {
-      alert(`Bitte mindestens ${MIN_PLAYERS} Namen eingeben`);
+      alert(t(`Bitte mindestens ${MIN_PLAYERS} Namen eingeben`, `Please enter at least ${MIN_PLAYERS} names`));
       return;
     }
     if (
       gameState?.gamePhase === 'playing' &&
-      !window.confirm('Neue Spieler beenden das laufende Spiel. Fortfahren?')
+      !window.confirm(t('Neue Spieler beenden das laufende Spiel. Fortfahren?', 'New players end the current game. Continue?'))
     ) {
       return;
     }
@@ -63,8 +74,11 @@ function PlayerSetup() {
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col px-4 pb-6 pt-6">
-      <h1 className="font-display text-5xl font-bold leading-none">Wer spielt mit?</h1>
-      <p className="mb-6 mt-2 text-muted">In dieser Reihenfolge wird geworfen.</p>
+      <div className="flex items-start justify-between gap-3">
+        <h1 className="font-display text-5xl font-bold leading-none">{t('Wer spielt mit?', "Who's playing?")}</h1>
+        <LanguageSwitch />
+      </div>
+      <p className="mb-6 mt-2 text-muted">{t('In dieser Reihenfolge wird geworfen.', 'Players throw in this order.')}</p>
 
       <ol className="space-y-2">
         {playerNames.map((name, index) => (
@@ -75,13 +89,13 @@ function PlayerSetup() {
               value={name}
               onChange={(e) => updatePlayerName(index, e.target.value)}
               className="field"
-              placeholder={`Spieler ${index + 1}`}
-              aria-label={`Name von Spieler ${index + 1}`}
+              placeholder={t(`Spieler ${index + 1}`, `Player ${index + 1}`)}
+              aria-label={t(`Name von Spieler ${index + 1}`, `Name of player ${index + 1}`)}
             />
             <button
               onClick={() => removePlayer(index)}
               disabled={playerNames.length <= MIN_PLAYERS}
-              aria-label={`${name || `Spieler ${index + 1}`} entfernen`}
+              aria-label={t(`${name || `Spieler ${index + 1}`} entfernen`, `Remove ${name || `player ${index + 1}`}`)}
               className="icon-btn text-muted disabled:opacity-30"
             >
               <X size={22} />
@@ -97,13 +111,13 @@ function PlayerSetup() {
             onKeyDown={(e) => e.key === 'Enter' && addPlayer()}
             className="field border-dashed"
             disabled={isFull}
-            placeholder={isFull ? `Höchstens ${MAX_PLAYERS} Spieler` : 'Weiterer Name'}
-            aria-label="Weiterer Spieler"
+            placeholder={isFull ? t(`Höchstens ${MAX_PLAYERS} Spieler`, `At most ${MAX_PLAYERS} players`) : t('Weiterer Name', 'Another name')}
+            aria-label={t('Weiterer Spieler', 'Another player')}
           />
           <button
             onClick={addPlayer}
             disabled={isFull || !newPlayerName.trim()}
-            aria-label="Hinzufügen"
+            aria-label={t('Hinzufügen', 'Add')}
             className="icon-btn border border-line bg-panel disabled:opacity-40"
           >
             <Plus size={22} />
@@ -112,7 +126,7 @@ function PlayerSetup() {
       </ol>
 
       <button onClick={savePlayers} className="btn-go mt-8 w-full">
-        Weiter zur Spielauswahl
+        {t('Weiter zur Spielauswahl', 'Continue to game selection')}
       </button>
     </main>
   );

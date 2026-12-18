@@ -1,13 +1,15 @@
 import { useEffect, useRef } from 'react';
+import { useT } from '../../hooks/useT';
 import { CRICKET_TARGETS, CricketGameState, CricketPlayer, MARKS_TO_CLOSE } from './logic';
 
 /** Kreidestriche: Strich, Kreuz, Kreuz im Kreis. Leicht schief wie von Hand. */
 export function ChalkMark({ marks }: { marks: number }) {
+  const t = useT();
   return (
     <svg
       viewBox="0 0 40 40"
       role="img"
-      aria-label={`${marks} von ${MARKS_TO_CLOSE}`}
+      aria-label={t(`${marks} von ${MARKS_TO_CLOSE}`, `${marks} of ${MARKS_TO_CLOSE}`)}
       className={`h-full w-full ${marks >= MARKS_TO_CLOSE ? 'stroke-accent' : 'stroke-fg'}`}
       fill="none"
       strokeWidth="4.6"
@@ -26,6 +28,7 @@ function row<T>(cells: T[], middle: T): T[] {
 }
 
 function CricketBoard({ state }: { state: CricketGameState }) {
+  const t = useT();
   const active = state.players[state.currentPlayerIndex];
   const activeHead = useRef<HTMLTableCellElement>(null);
   useEffect(() => {
@@ -40,7 +43,10 @@ function CricketBoard({ state }: { state: CricketGameState }) {
     <div className="stage">
       <div className="flex h-full flex-col rounded-lg border-[10px] border-[#7d5535] bg-bg shadow-[inset_0_2px_10px_rgba(0,0,0,0.5)]">
         <p className="truncate px-2 text-center text-sm leading-snug text-muted">
-          Runde {state.round} von {state.maxRounds}, wenigste Punkte gewinnt
+          {t(
+            `Runde ${state.round} von ${state.maxRounds}, wenigste Punkte gewinnt`,
+            `Round ${state.round} of ${state.maxRounds}, fewest points wins`
+          )}
         </p>
         <div className="min-h-0 flex-1 overflow-auto">
           <table className="h-full w-full table-fixed text-center font-display font-bold leading-none">
@@ -61,7 +67,7 @@ function CricketBoard({ state }: { state: CricketGameState }) {
                     </th>
                   )),
                   <th key="zahl" className={`w-16 ${sticky}`}>
-                    <span className="sr-only">Zahl</span>
+                    <span className="sr-only">{t('Zahl', 'Number')}</span>
                   </th>
                 )}
               </tr>
@@ -98,7 +104,7 @@ function CricketBoard({ state }: { state: CricketGameState }) {
                     </td>
                   )),
                   <th key="zahl" scope="row" className={`font-sans text-sm text-muted ${sticky}`}>
-                    Punkte
+                    {t('Punkte', 'Points')}
                   </th>
                 )}
               </tr>

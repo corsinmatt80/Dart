@@ -1,5 +1,6 @@
 import { BaseGameState, DARTS_PER_TURN, GameLogic, HitData, Player } from '../types';
 import { deepClone } from '../../utils/clone';
+import { text } from '../../lib/i18n';
 
 export type InMode = 'straight' | 'double';
 export type OutMode = 'straight' | 'double' | 'master';
@@ -75,7 +76,7 @@ function processHit(state: Darts501GameState, hit: HitData): Darts501GameState {
 
     if (bust) {
       current.score = current.scoreAtTurnStart;
-      next.lastEvent = { type: 'bust', playerName: current.name, speech: 'Überworfen' };
+      next.lastEvent = { type: 'bust', playerName: current.name, speech: text('Überworfen', 'Bust') };
       advance(next);
       return next;
     }
@@ -88,7 +89,7 @@ function processHit(state: Darts501GameState, hit: HitData): Darts501GameState {
       next.lastEvent = {
         type: 'win',
         playerName: current.name,
-        speech: `${current.name} gewinnt`,
+        speech: text(`${current.name} gewinnt`, `${current.name} wins`),
       };
       return next;
     }
@@ -98,7 +99,7 @@ function processHit(state: Darts501GameState, hit: HitData): Darts501GameState {
     next.lastEvent = {
       type: 'turnEnd',
       playerName: current.name,
-      speech: `${current.score} Punkte`,
+      speech: text(`${current.score} Punkte`, `${current.score} left`),
     };
     advance(next);
   }

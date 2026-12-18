@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { HitData } from '../games/types';
+import { useT } from '../hooks/useT';
 
 interface DartInputProps {
   onHit: (hit: HitData) => void;
@@ -14,6 +15,7 @@ const MULTIPLIERS = [
 
 function DartInput({ onHit, disabled = false }: DartInputProps) {
   const [selected, setSelected] = useState<1 | 2 | 3>(1);
+  const t = useT();
   const hit = (value: number, multiplier: 1 | 2 | 3) => onHit({ value, multiplier, points: value * multiplier });
   const prefix = { 1: '', 2: 'D', 3: 'T' }[selected];
 
@@ -52,7 +54,7 @@ function DartInput({ onHit, disabled = false }: DartInputProps) {
       </div>
       <div className="grid grid-cols-3 gap-1.5">
         <button onClick={() => hit(0, 1)} disabled={disabled} className="btn px-1">
-          Daneben
+          {t('Daneben', 'Miss')}
         </button>
         <button onClick={() => hit(25, 1)} disabled={disabled} className="btn px-1">
           Bull 25

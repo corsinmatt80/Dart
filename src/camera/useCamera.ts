@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { tr } from '../hooks/useT';
 
 export type CameraStatus = 'aus' | 'startet' | 'bereit' | 'fehler';
 
@@ -12,10 +13,16 @@ export interface CameraInfo {
 function describeError(err: unknown): string {
   const name = err instanceof DOMException ? err.name : '';
   if (name === 'NotAllowedError')
-    return 'Der Kamerazugriff wurde abgelehnt. Erlaube ihn in Safari über „Seiteneinstellungen“ (Symbol links in der Adressleiste) und lade die Seite neu.';
-  if (name === 'NotFoundError') return 'Keine Kamera gefunden.';
-  if (name === 'NotReadableError') return 'Die Kamera wird gerade von einer anderen App benutzt.';
-  return `Die Kamera konnte nicht gestartet werden (${err instanceof Error ? err.message : err}).`;
+    return tr(
+      'Der Kamerazugriff wurde abgelehnt. Erlaube ihn in Safari über „Seiteneinstellungen“ (Symbol links in der Adressleiste) und lade die Seite neu.',
+      'Camera access was denied. Allow it in Safari under “Website Settings” (icon on the left of the address bar) and reload the page.'
+    );
+  if (name === 'NotFoundError') return tr('Keine Kamera gefunden.', 'No camera found.');
+  if (name === 'NotReadableError') return tr('Die Kamera wird gerade von einer anderen App benutzt.', 'The camera is being used by another app.');
+  return tr(
+    `Die Kamera konnte nicht gestartet werden (${err instanceof Error ? err.message : err}).`,
+    `The camera could not be started (${err instanceof Error ? err.message : err}).`
+  );
 }
 
 export function useCamera() {
@@ -43,8 +50,8 @@ export function useCamera() {
         setStatus('fehler');
         setError(
           window.isSecureContext
-            ? 'Dieser Browser unterstützt keinen Kamerazugriff.'
-            : 'Die Kamera geht nur über https. Starte den Server mit „npm run dev:phone“.'
+            ? tr('Dieser Browser unterstützt keinen Kamerazugriff.', 'This browser does not support camera access.')
+            : tr('Die Kamera geht nur über https. Starte den Server mit „npm run dev:phone“.', 'The camera only works over https. Start the server with “npm run dev:phone”.')
         );
         return;
       }
@@ -68,7 +75,7 @@ export function useCamera() {
         track.addEventListener('ended', () => {
           if (streamRef.current !== stream) return;
           setStatus('fehler');
-          setError('Die Kamera wurde unterbrochen.');
+          setError(tr('Die Kamera wurde unterbrochen.', 'The camera was interrupted.'));
         });
         const video = videoRef.current!;
         video.srcObject = stream;

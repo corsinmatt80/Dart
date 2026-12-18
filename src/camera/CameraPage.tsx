@@ -9,6 +9,7 @@ import CalibrationPanel from './CalibrationPanel';
 import PlacementSketch from './PlacementSketch';
 import PlayPanel from './PlayPanel';
 import { useCamera } from './useCamera';
+import { useT } from '../hooks/useT';
 
 const RecorderPanel = import.meta.env.DEV ? lazy(() => import('./RecorderPanel')) : null;
 
@@ -23,6 +24,7 @@ function CameraPage({ mode }: { mode: 'aufnehmen' | 'spielen' }) {
   const [overlay, setOverlay] = useState<SVGSVGElement | null>(null);
   const [calibration, setCalibration] = useState<Calibration | null>(null);
   const [calibrating, setCalibrating] = useState(true);
+  const t = useT();
 
   useEffect(() => {
     const next = new CalibrationClient();
@@ -42,7 +44,11 @@ function CameraPage({ mode }: { mode: 'aufnehmen' | 'spielen' }) {
   // Schon beim Starten sichtbar: iOS spielt versteckte Videos nicht zuverlässig ab
   const showVideo = status === 'startet' || status === 'bereit';
   const inGame = mode === 'spielen' && game;
-  const title = !ready ? 'Handy aufstellen' : calibrating ? 'Board ausrichten' : 'Testwürfe aufnehmen';
+  const title = !ready
+    ? t('Handy aufstellen', 'Set up the phone')
+    : calibrating
+      ? t('Board ausrichten', 'Align the board')
+      : t('Testwürfe aufnehmen', 'Record test throws');
 
   return (
     <main
@@ -57,7 +63,7 @@ function CameraPage({ mode }: { mode: 'aufnehmen' | 'spielen' }) {
           <header className="flex items-center gap-1 py-2">
             <button
               onClick={() => (inGame ? navigateTo(game) : navigateToMenu())}
-              aria-label={inGame ? 'Zurück zum Spiel' : 'Zurück zum Menü'}
+              aria-label={inGame ? t('Zurück zum Spiel', 'Back to game') : t('Zurück zum Menü', 'Back to menu')}
               className="icon-btn -ml-2"
             >
               <ArrowLeft size={24} />
@@ -98,10 +104,10 @@ function CameraPage({ mode }: { mode: 'aufnehmen' | 'spielen' }) {
               <PlacementSketch />
               <div className="space-y-5">
                 <ul className="list-disc space-y-2 pl-5 marker:text-accent landscape:text-sm">
-                  <li>Auf ein Stativ, 1 bis 1,5 m vor dem Board und etwa auf Bull-Höhe</li>
-                  <li>Neben die Wurfbahn, Rückkamera zum Board, Bildschirm zu dir</li>
-                  <li>Hochkant oder quer, die ganze Scheibe muss im Bild sein</li>
-                  <li>Gutes Licht und am besten am Ladekabel</li>
+                  <li>{t('Auf ein Stativ, 1 bis 1,5 m vor dem Board und etwa auf Bull-Höhe', 'On a stand, 1 to 1.5 m from the board, roughly at bull height')}</li>
+                  <li>{t('Neben die Wurfbahn, Rückkamera zum Board, Bildschirm zu dir', 'Beside the throwing line, rear camera facing the board, screen facing you')}</li>
+                  <li>{t('Hochkant oder quer, die ganze Scheibe muss im Bild sein', 'Portrait or landscape, the whole board must be in view')}</li>
+                  <li>{t('Gutes Licht und am besten am Ladekabel', 'Good light, ideally plugged in')}</li>
                 </ul>
                 {error && (
                   <p role="alert" className="rounded-xl bg-stop p-4 text-white">
@@ -109,7 +115,7 @@ function CameraPage({ mode }: { mode: 'aufnehmen' | 'spielen' }) {
                   </p>
                 )}
                 <button onClick={() => void start()} disabled={status === 'startet'} className="btn-go w-full">
-                  <Camera size={22} /> {status === 'startet' ? 'Startet …' : 'Kamera starten'}
+                  <Camera size={22} /> {status === 'startet' ? t('Startet …', 'Starting …') : t('Kamera starten', 'Start camera')}
                 </button>
               </div>
             </div>
@@ -129,7 +135,7 @@ function CameraPage({ mode }: { mode: 'aufnehmen' | 'spielen' }) {
                 }}
               />
               <label className="block text-sm text-muted">
-                Kamera ({info.width} × {info.height})
+                {t('Kamera', 'Camera')} ({info.width} × {info.height})
                 <select
                   value={info.deviceId}
                   onChange={(e) => void start(e.target.value)}
@@ -137,7 +143,7 @@ function CameraPage({ mode }: { mode: 'aufnehmen' | 'spielen' }) {
                 >
                   {devices.map((d, i) => (
                     <option key={d.deviceId} value={d.deviceId}>
-                      {d.label || `Kamera ${i + 1}`}
+                      {d.label || `${t('Kamera', 'Camera')} ${i + 1}`}
                     </option>
                   ))}
                 </select>

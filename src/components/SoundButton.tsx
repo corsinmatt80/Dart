@@ -1,10 +1,12 @@
 import { Volume2, VolumeX } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
+import { useT } from '../hooks/useT';
 
 function SoundButton({ className = 'icon-btn', text = false }: { className?: string; text?: boolean }) {
   const soundEnabled = useAppStore((s) => s.soundEnabled);
   const toggleSound = useAppStore((s) => s.toggleSound);
-  const label = soundEnabled ? 'Ton ausschalten' : 'Ton einschalten';
+  const t = useT();
+  const label = soundEnabled ? t('Ton ausschalten', 'Sound off') : t('Ton einschalten', 'Sound on');
   return (
     <button
       onClick={() => {

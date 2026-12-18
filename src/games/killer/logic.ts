@@ -1,5 +1,6 @@
 import { BaseGameState, DARTBOARD_ORDER, DARTS_PER_TURN, GameLogic, HitData, Player } from '../types';
 import { deepClone } from '../../utils/clone';
+import { text } from '../../lib/i18n';
 
 export interface KillerPlayer extends Player {
   randomNumber: number;
@@ -92,7 +93,7 @@ function processHit(state: KillerGameState, hit: HitData): KillerGameState {
     next.lastEvent = {
       type: 'kill',
       playerName: target.name,
-      speech: `${target.name} ist raus`,
+      speech: text(`${target.name} ist raus`, `${target.name} is out`),
     };
   }
   target.hits = Math.max(0, target.hits - hit.multiplier);
@@ -105,7 +106,7 @@ function processHit(state: KillerGameState, hit: HitData): KillerGameState {
     next.lastEvent = {
       type: 'win',
       playerName: alive[0].name,
-      speech: `${alive[0].name} gewinnt`,
+      speech: text(`${alive[0].name} gewinnt`, `${alive[0].name} wins`),
     };
   }
   return next;
@@ -123,7 +124,7 @@ function endTurn(state: KillerGameState): KillerGameState {
   next.lastEvent = {
     type: 'turnEnd',
     playerName: finished.name,
-    speech: `${finished.hits} Treffer`,
+    speech: text(`${finished.hits} Treffer`, `${finished.hits} ${finished.hits === 1 ? 'hit' : 'hits'}`),
   };
   return next;
 }

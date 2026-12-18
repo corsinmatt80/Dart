@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Share2, Trash2 } from 'lucide-react';
 import { deleteAll, markShared, packAll, storedCount } from './gameStore';
+import { useT } from '../hooks/useT';
 
 /** Gespeicherte Würfe als Datei weitergeben. `saved` ändert sich mit jedem neuen Wurf. */
 function ShareThrows({ saved }: { saved: number }) {
@@ -8,6 +9,7 @@ function ShareThrows({ saved }: { saved: number }) {
   const [pack, setPack] = useState<{ file: File; keys: string[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const t = useT();
 
   useEffect(() => {
     setPack(null);
@@ -22,7 +24,7 @@ function ShareThrows({ saved }: { saved: number }) {
     try {
       setPack(await packAll());
     } catch (err) {
-      setMessage(`Das hat nicht geklappt (${err instanceof Error ? err.message : err}).`);
+      setMessage(t(`Das hat nicht geklappt (${err instanceof Error ? err.message : err}).`, `That didn't work (${err instanceof Error ? err.message : err}).`));
     }
     setBusy(false);
   };
@@ -35,7 +37,7 @@ function ShareThrows({ saved }: { saved: number }) {
         await navigator.share({ files: [pack.file] });
       } catch (err) {
         if (!(err instanceof DOMException && err.name === 'AbortError'))
-          setMessage('Teilen ging nicht. Versuche es nochmal.');
+          setMessage(t('Teilen ging nicht. Versuche es nochmal.', 'Sharing failed. Please try again.'));
         return;
       }
     } else {
@@ -47,11 +49,11 @@ function ShareThrows({ saved }: { saved: number }) {
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
     }
     await markShared(pack.keys).catch(() => {});
-    setMessage('Danke! Beim nächsten Spiel werden diese Bilder vom Handy gelöscht.');
+    setMessage(t('Danke! Beim nächsten Spiel werden diese Bilder vom Handy gelöscht.', 'Thanks! These images will be deleted from the phone at the next game.'));
   };
 
   const remove = async () => {
-    if (!window.confirm('Alle gespeicherten Würfe von diesem Handy löschen?')) return;
+    if (!window.confirm(t('Alle gespeicherten Würfe von diesem Handy löschen?', 'Delete all saved throws from this phone?'))) return;
     await deleteAll().catch(() => {});
     setCount(0);
   };
@@ -59,8 +61,10 @@ function ShareThrows({ saved }: { saved: number }) {
   return (
     <div className="panel p-3 text-center text-sm text-muted">
       <p>
-        {count} Bilder nur auf diesem Handy gespeichert. Teile sie, um die Erkennung zu verbessern. Zu sehen
-        sind das Board und was daneben hängt.
+        {t(
+          `${count} Bilder nur auf diesem Handy gespeichert. Teile sie, um die Erkennung zu verbessern. Zu sehen sind das Board und was daneben hängt.`,
+          `${count} images saved only on this phone. Share them to improve detection. They show the board and whatever hangs next to it.`
+        )}
       </p>
       <div className="mt-2 flex gap-2">
         <button
@@ -70,12 +74,12 @@ function ShareThrows({ saved }: { saved: number }) {
         >
           <Share2 size={18} />
           {busy
-            ? 'Wird vorbereitet …'
+            ? t('Wird vorbereitet …', 'Preparing …')
             : pack
-              ? `Jetzt senden (${Math.max(1, Math.round(pack.file.size / 1e6))} MB)`
-              : 'Würfe teilen'}
+              ? t(`Jetzt senden (${Math.max(1, Math.round(pack.file.size / 1e6))} MB)`, `Send now (${Math.max(1, Math.round(pack.file.size / 1e6))} MB)`)
+              : t('Würfe teilen', 'Share throws')}
         </button>
-        <button onClick={remove} aria-label="Gespeicherte Würfe löschen" className="btn">
+        <button onClick={remove} aria-label={t('Gespeicherte Würfe löschen', 'Delete saved throws')} className="btn">
           <Trash2 size={18} />
         </button>
       </div>

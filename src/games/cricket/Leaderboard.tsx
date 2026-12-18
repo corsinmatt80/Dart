@@ -1,6 +1,8 @@
 import { CRICKET_TARGETS, CricketGameState, closedCount, rankPlayers } from './logic';
+import { useT } from '../../hooks/useT';
 
 function Leaderboard({ state }: { state: CricketGameState }) {
+  const t = useT();
   return (
     <ol className="mb-4 space-y-2">
       {rankPlayers(state).map((p, i) => (
@@ -9,7 +11,10 @@ function Leaderboard({ state }: { state: CricketGameState }) {
           <span className="min-w-0 flex-1">
             <span className="block truncate font-bold">{p.name}</span>
             <span className="block text-sm text-muted">
-              {closedCount(p)} von {CRICKET_TARGETS.length} geschlossen
+              {t(
+                `${closedCount(p)} von ${CRICKET_TARGETS.length} geschlossen`,
+                `${closedCount(p)} of ${CRICKET_TARGETS.length} closed`
+              )}
             </span>
           </span>
           <span className="font-display text-3xl font-bold">{p.points}</span>

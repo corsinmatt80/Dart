@@ -1,6 +1,7 @@
 import { Skull } from 'lucide-react';
 import Others, { upcoming } from '../../components/Others';
 import { KillerGameState, KillerPlayer } from './logic';
+import { useT } from '../../hooks/useT';
 
 const HITS_TO_KILL = 3;
 
@@ -36,8 +37,9 @@ export function Crosshair({ number, hits }: { number: number; hits: number }) {
 }
 
 function Hits({ hits }: { hits: number }) {
+  const t = useT();
   return (
-    <span className="flex gap-1" role="img" aria-label={`${hits} von ${HITS_TO_KILL} Treffern`}>
+    <span className="flex gap-1" role="img" aria-label={t(`${hits} von ${HITS_TO_KILL} Treffern`, `${hits} of ${HITS_TO_KILL} hits`)}>
       {Array.from({ length: HITS_TO_KILL }, (_, i) => (
         <span key={i} className={`h-4 w-2 rounded-sm ${i < hits ? 'bg-accent' : 'bg-line'}`} />
       ))}
@@ -78,6 +80,7 @@ function Targets({ players }: { players: KillerPlayer[] }) {
 }
 
 function KillerBoard({ state }: { state: KillerGameState }) {
+  const t = useT();
   const active = state.players[state.currentPlayerIndex];
   const others = upcoming(state);
 
@@ -90,11 +93,11 @@ function KillerBoard({ state }: { state: KillerGameState }) {
             <Skull size={34} className="shrink-0 text-accent" />
             <span className="truncate">{active.name}</span>
           </p>
-          <p className="text-lg font-bold text-accent">Du bist Killer. Triff die Zahlen der anderen!</p>
+          <p className="text-lg font-bold text-accent">{t('Du bist Killer. Triff die Zahlen der anderen!', "You're the killer. Hit the others' numbers!")}</p>
           <div className="min-h-0 flex-1">
             <Targets players={others.filter((p) => !p.eliminated)} />
           </div>
-          {out.length > 0 && <p className="truncate text-muted">Raus: {out.map((p) => p.name).join(', ')}</p>}
+          {out.length > 0 && <p className="truncate text-muted">{t('Raus', 'Out')}: {out.map((p) => p.name).join(', ')}</p>}
         </div>
       </div>
     );
@@ -111,7 +114,10 @@ function KillerBoard({ state }: { state: KillerGameState }) {
             </svg>
           </div>
           <p className="text-lg font-bold text-muted">
-            Triff deine Zahl, noch {HITS_TO_KILL - active.hits}× bis Killer
+            {t(
+              `Triff deine Zahl, noch ${HITS_TO_KILL - active.hits}× bis Killer`,
+              `Hit your number, ${HITS_TO_KILL - active.hits} more to become killer`
+            )}
           </p>
         </div>
         <Others
