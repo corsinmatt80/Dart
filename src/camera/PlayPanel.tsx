@@ -12,7 +12,7 @@ import { HitData } from '../games/types';
 import { useGameActions } from '../hooks/useGameActions';
 import { useSound } from '../hooks/useSound';
 import { useSpeak } from '../hooks/useSpeak';
-import { navigateTo, navigateToMenu } from '../lib/navigation';
+import { leaveCamera, navigateTo, navigateToMenu } from '../lib/navigation';
 import { useAppStore } from '../store/appStore';
 import { tr, useT } from '../hooks/useT';
 import { boardBounds, hitAt, hitLabel, wireDistance } from '../vision/board';
@@ -52,15 +52,21 @@ interface PlayPanelProps {
 
 function PlayPanel(props: PlayPanelProps) {
   const state = useAppStore((s) => s.gameState);
+  const linked = useLink((s) => s.role === 'kamera' && s.status === 'verbunden');
   const t = useT();
   if (!state) {
     return (
       <div className="relative z-10 flex min-h-dvh flex-col items-center justify-center gap-6 bg-bg p-6 text-center">
         <p className="text-lg">
-          {t(
-            'Starte zuerst ein Spiel, dann geht es hier mit der Kamera weiter.',
-            'Start a game first, then continue here with the camera.'
-          )}
+          {linked
+            ? t(
+                'Wähle ein neues Spiel, hier oder am Laptop. Die Kamera bleibt ausgerichtet.',
+                'Choose a new game, here or on the laptop. The camera stays aligned.'
+              )
+            : t(
+                'Starte zuerst ein Spiel, dann geht es hier mit der Kamera weiter.',
+                'Start a game first, then continue here with the camera.'
+              )}
         </p>
         <button onClick={navigateToMenu} className="btn-go w-full max-w-sm">
           {t('Spiel auswählen', 'Choose game')}
@@ -341,7 +347,7 @@ function CameraGame({
     return (
       <div className="relative z-10 min-h-dvh bg-bg px-4 pb-6">
         <div className="mx-auto flex min-h-[calc(100dvh-1.5rem)] max-w-md flex-col landscape:max-w-3xl">
-          <button onClick={() => navigateTo(state.type)} aria-label={t('Zurück zum Spiel', 'Back to game')} className="icon-btn -ml-2 mt-2">
+          <button onClick={() => leaveCamera(state.type)} aria-label={t('Zurück zum Spiel', 'Back to game')} className="icon-btn -ml-2 mt-2">
             <ArrowLeft size={24} />
           </button>
           <div className="my-auto flex flex-col items-center gap-6 py-6 text-center landscape:flex-row landscape:gap-8 landscape:py-2 landscape:text-left">
@@ -481,7 +487,7 @@ function CameraGame({
           <button onClick={onRecalibrate} className="btn">
             <Crosshair size={18} /> {t('Neu ausrichten', 'Realign')}
           </button>
-          <button onClick={() => navigateTo(state.type)} className="btn">
+          <button onClick={() => leaveCamera(state.type)} className="btn">
             {t('Ohne Kamera weiterspielen', 'Continue without camera')}
           </button>
           {review}
@@ -493,7 +499,13 @@ function CameraGame({
                 : t('Laptop nicht erreichbar, trennen', 'Laptop unreachable, disconnect')}
             </button>
           )}
-          <button onClick={navigateToMenu} className="btn border-transparent bg-transparent">
+          <button
+            onClick={() => {
+              setMenu(false);
+              navigateToMenu();
+            }}
+            className="btn border-transparent bg-transparent"
+          >
             {t('Zurück zum Menü', 'Back to menu')}
           </button>
         </Sheet>

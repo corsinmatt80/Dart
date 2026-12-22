@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { ArrowLeft, Camera, ZoomIn } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
-import { navigateTo, navigateToMenu } from '../lib/navigation';
+import { leaveCamera } from '../lib/navigation';
 import { Calibration } from '../vision/calibrate';
 import { CalibrationClient } from '../vision/calibrationClient';
 import BoardOverlay from './BoardOverlay';
@@ -63,7 +63,7 @@ function CameraPage({ mode }: { mode: 'aufnehmen' | 'spielen' }) {
         {!playing && (
           <header className="flex items-center gap-1 py-2">
             <button
-              onClick={() => (inGame ? navigateTo(game) : navigateToMenu())}
+              onClick={() => leaveCamera(inGame ? game : '')}
               aria-label={inGame ? t('Zurück zum Spiel', 'Back to game') : t('Zurück zum Menü', 'Back to menu')}
               className="icon-btn -ml-2"
             >
