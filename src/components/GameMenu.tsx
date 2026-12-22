@@ -72,9 +72,9 @@ function GameMenu() {
       <div className="mt-6 divide-y divide-line border-y border-line">
         <MenuRow
           icon={Monitor}
-          onClick={() => navigateTo('connect')}
-          title={t('Anzeige am Computer', 'Computer display')}
-          text={t('Kamerabild vom Handy auf diesem Bildschirm auswerten', 'Analyse the phone camera on this screen')}
+          onClick={() => navigateTo('anzeige')}
+          title={t('Anzeige am Laptop', 'Laptop display')}
+          text={t('Handy filmt und zählt, hier siehst du das Spiel', 'The phone films and scores, the game shows here')}
         />
         {import.meta.env.DEV && (
           <>

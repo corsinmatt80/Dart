@@ -8,14 +8,6 @@ export default tseslint.config(
     ignores: [
       'docs',
       'dist',
-      // Kamera/CV ist noch in Arbeit und wird vorerst nicht geprüft
-      'src/pages',
-      'src/lib/connection.ts',
-      'src/lib/dartDetector.ts',
-      'src/lib/dartGeometry.ts',
-      'src/lib/opencv.ts',
-      'src/components/CameraCapture.tsx',
-      'src/hooks/useCameraHits.ts',
     ],
   },
   js.configs.recommended,

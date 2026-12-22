@@ -63,7 +63,7 @@ teilen“ entsteht eine ZIP-Datei; am Mac unter `#/aufnahmen` mit „Geteilte W�
 | `src/vision` | Board finden, Felder berechnen, neue Darts bemerken (ohne DOM, getestet) |
 | `src/camera` | Kamera-Seiten: ausrichten, aufnehmen, markieren |
 | `tools` | Vite-Plugins: Aufnahmen speichern, QR-Code |
-| `src/pages`, `src/lib` | Bisherige Kamera-Anbindung über den Desktop |
+| `src/remote` | Handy filmt, Laptop zeigt an: Verbindung über PeerJS (WebRTC), Spielstand auf beiden Geräten gleich |
 
 ### Neues Spiel hinzufügen
 

@@ -1,5 +1,6 @@
 import { ReactNode } from 'react';
-import { ArrowLeft, Camera, Undo2 } from 'lucide-react';
+import { ArrowLeft, Camera, Smartphone, Undo2 } from 'lucide-react';
+import { useLink } from '../remote/link';
 import { GameState } from '../games/logic';
 import { useGameActions } from '../hooks/useGameActions';
 import { navigateTo, navigateToMenu } from '../lib/navigation';
@@ -31,6 +32,7 @@ function GameLayout({ state, title, note, mood, board, input, gameOver }: GameLa
   const t = useT();
   const playing = state.gamePhase === 'playing';
   const player = state.players[state.currentPlayerIndex];
+  const display = useLink((s) => s.role === 'anzeige');
 
   return (
     <main data-world={state.type} data-mood={mood} className="min-h-dvh px-3 pb-4">
@@ -44,7 +46,12 @@ function GameLayout({ state, title, note, mood, board, input, gameOver }: GameLa
             {note && <p className="truncate text-sm text-muted">{note}</p>}
           </div>
           <SoundButton />
-          {playing && (
+          {playing && display && (
+            <button onClick={() => navigateTo('anzeige')} className="btn min-h-11 px-3">
+              <Smartphone size={20} /> {t('Handy', 'Phone')}
+            </button>
+          )}
+          {playing && !display && (
             <button onClick={() => navigateTo('spielen')} className="btn min-h-11 border-transparent bg-go px-3 text-white">
               <Camera size={20} /> {t('Mit Kamera', 'Camera')}
             </button>

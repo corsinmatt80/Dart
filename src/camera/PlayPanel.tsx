@@ -1,5 +1,5 @@
-import { ReactNode, RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Crosshair, Menu, Play, Tags, X } from 'lucide-react';
+import { RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, Crosshair, Menu, Monitor, Play, Tags } from 'lucide-react';
 import DartInput from '../components/DartInput';
 import EventBanner from '../components/EventBanner';
 import GameOverModal from '../components/GameOverModal';
@@ -24,7 +24,9 @@ import type { BoardEvent } from '../vision/throwTracker';
 import type { TrackerRequest } from '../vision/tracker.worker';
 import { grabCrop, grabGray, zoneMask } from './frames';
 import ShareThrows from './ShareThrows';
-import { Turn, TurnDart, addDart, correctDart, isOver, newTurn, pull, removeDart, shownState, startTurn } from './turn';
+import { DartSlot, Sheet } from './parts';
+import { Command, onCommand, sendView, stop as stopLink, useLink } from '../remote/link';
+import { Turn, addDart, correctDart, isOver, newTurn, pull, removeDart, shownState, startTurn } from './turn';
 import { CameraInfo, useWakeLock } from './useCamera';
 import { ON_MAC, Shot, useGameRecorder } from './useGameRecorder';
 
@@ -264,11 +266,30 @@ function CameraGame({
     setEditing(null);
     playSound('turn');
   };
-  const choose = (hit: HitData) => {
-    const index = editing!;
-    if (index >= 0) correct(turnRef.current.darts[index].recording, hit);
+  const choose = (index: number, hit: HitData | null) => {
+    const dart = turnRef.current.darts[index];
+    if (hit === null) {
+      if (!dart) return;
+      correct(dart.recording, 'kein Dart');
+      finishEdit(removeDart(turnRef.current, index));
+      return;
+    }
+    if (index >= 0 && !dart) return;
+    if (index >= 0) correct(dart.recording, hit);
     finishEdit(index < 0 ? addDart(turnRef.current, hit, false) : correctDart(turnRef.current, index, hit));
   };
+  // Korrekturen vom Laptop
+  const chooseRef = useRef(choose);
+  chooseRef.current = choose;
+  useEffect(() => {
+    onCommand((command: Command) => {
+      if (command.type === 'naechster') nextPlayer();
+      else chooseRef.current(command.index, command.hit);
+    });
+    return () => onCommand(null);
+  }, [nextPlayer]);
+  const linked = useLink((s) => s.role === 'kamera');
+  const linkStatus = useLink((s) => s.status);
 
   const shown = shownState(state, turn, before);
   const thrower = state.players[turn.player];
@@ -290,6 +311,10 @@ function CameraGame({
           : boardState === 'bewegung'
             ? { text: t('Moment …', 'One moment …'), className: 'bg-panel' }
             : { text: t('Wirf!', 'Throw!'), className: 'bg-go text-white' };
+  useEffect(() => {
+    sendView(running ? { turn, status } : null);
+  }, [running, turn, status.text, status.className]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => sendView(null), []);
   const turnPoints = turn.darts.reduce((sum, d) => sum + (d.counted ? d.hit.points : 0), 0);
 
   const review = ON_MAC ? (
@@ -351,6 +376,14 @@ function CameraGame({
             </button>
             {!ON_MAC && <ShareThrows saved={stored} />}
           </div>
+          {linked && (
+            <p role="status" className="mt-3 flex items-center justify-center gap-2 text-sm text-muted">
+              <Monitor size={16} />
+              {linkStatus === 'verbunden'
+                ? t('Laptop verbunden: Das Spiel erscheint dort', 'Laptop connected: the game shows there')
+                : t('Verbinde mit dem Laptop …', 'Connecting to the laptop …')}
+            </p>
+          )}
         </div>
       </div>
     );
@@ -452,6 +485,14 @@ function CameraGame({
             {t('Ohne Kamera weiterspielen', 'Continue without camera')}
           </button>
           {review}
+          {linked && (
+            <button onClick={stopLink} className="btn">
+              <Monitor size={18} />{' '}
+              {linkStatus === 'verbunden'
+                ? t('Laptop trennen', 'Disconnect laptop')
+                : t('Laptop nicht erreichbar, trennen', 'Laptop unreachable, disconnect')}
+            </button>
+          )}
           <button onClick={navigateToMenu} className="btn border-transparent bg-transparent">
             {t('Zurück zum Menü', 'Back to menu')}
           </button>
@@ -480,13 +521,10 @@ function CameraGame({
           label={editing < 0 ? t('Welches Feld?', 'Which field?') : t(`Dart ${editing + 1}: Was war es wirklich?`, `Dart ${editing + 1}: What was it really?`)}
           onClose={() => setEditing(null)}
         >
-          <DartInput onHit={choose} />
+          <DartInput onHit={(hit) => choose(editing, hit)} />
           {editing >= 0 && (
             <button
-              onClick={() => {
-                correct(turnRef.current.darts[editing].recording, 'kein Dart');
-                finishEdit(removeDart(turnRef.current, editing));
-              }}
+              onClick={() => choose(editing, null)}
               className="btn border-transparent bg-stop text-white"
             >
               {t('War kein Dart', 'Not a dart')}
@@ -515,47 +553,5 @@ function CameraGame({
 
 /** Ansage beim Spielerwechsel */
 const dran = (name: string) => tr(`${name} ist dran`, `${name}, you're up`);
-
-/** Ein erkannter Dart; antippen korrigiert ihn. */
-function DartSlot({ dart, onClick }: { dart: TurnDart; onClick: () => void }) {
-  const t = useT();
-  const label = hitLabel(dart.hit, t('Daneben', 'Miss'));
-  return (
-    <button
-      onClick={onClick}
-      className={`land h-[4.5rem] min-w-0 rounded-xl border font-display font-bold leading-none ${
-        dart.unsure ? 'border-signal bg-signal text-black' : 'border-line bg-panel'
-      } ${dart.counted ? '' : 'line-through opacity-50'}`}
-    >
-      <span className={dart.hit.value === 0 ? 'text-2xl' : 'text-5xl'}>{label}</span>
-      {dart.unsure && <span className="block font-sans text-xs font-bold">{t('bitte prüfen', 'please check')}</span>}
-    </button>
-  );
-}
-
-/** Fenster, das von unten hereinkommt, in Daumennähe. */
-function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
-  const t = useT();
-  return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={label}
-      onClick={(e) => e.target === e.currentTarget && onClose()}
-      onKeyDown={(e) => e.key === 'Escape' && onClose()}
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/70"
-    >
-      <div className="max-h-full w-full max-w-lg overflow-y-auto rounded-t-3xl border-t border-line bg-bg p-4 pb-6">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 className="font-display text-3xl font-bold leading-none">{label}</h2>
-          <button onClick={onClose} aria-label={t('Schliessen', 'Close')} autoFocus className="icon-btn">
-            <X size={24} />
-          </button>
-        </div>
-        <div className="grid gap-2">{children}</div>
-      </div>
-    </div>
-  );
-}
 
 export default PlayPanel;
