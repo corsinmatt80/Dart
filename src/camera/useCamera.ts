@@ -3,6 +3,27 @@ import { tr } from '../hooks/useT';
 
 export type CameraStatus = 'aus' | 'startet' | 'bereit' | 'fehler';
 
+/** Zoom der Kamera selbst (kein Ausschnitt): nur wo der Browser ihn anbietet. */
+export interface CameraZoom {
+  min: number;
+  max: number;
+  step: number;
+  value: number;
+}
+
+const ZOOM_KEY = 'dart-zoom';
+
+type ZoomCapabilities = MediaTrackCapabilities & { zoom?: { min: number; max: number; step?: number } };
+type ZoomSettings = MediaTrackSettings & { zoom?: number };
+
+function savedZooms(): Record<string, number> {
+  try {
+    return JSON.parse(localStorage.getItem(ZOOM_KEY) || '{}');
+  } catch {
+    return {};
+  }
+}
+
 export interface CameraInfo {
   width: number;
   height: number;
@@ -33,6 +54,7 @@ export function useCamera() {
   const [error, setError] = useState('');
   const [info, setInfo] = useState<CameraInfo | null>(null);
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
+  const [zoom, setZoomState] = useState<CameraZoom | null>(null);
 
   const stop = useCallback(() => {
     attempt.current++;
@@ -81,6 +103,19 @@ export function useCamera() {
         video.srcObject = stream;
         await video.play();
         if (current !== attempt.current) return;
+        // Zoom wie beim letzten Mal mit dieser Kamera
+        const range = (track.getCapabilities?.() as ZoomCapabilities | undefined)?.zoom;
+        const id = track.getSettings().deviceId ?? '';
+        if (range && range.max > range.min) {
+          const saved = savedZooms()[id];
+          let value = (track.getSettings() as ZoomSettings).zoom ?? range.min;
+          if (saved && saved >= range.min && saved <= range.max) {
+            await track.applyConstraints({ advanced: [{ zoom: saved } as MediaTrackConstraintSet] }).catch(() => {});
+            value = (track.getSettings() as ZoomSettings).zoom ?? saved;
+          }
+          setZoomState({ min: range.min, max: range.max, step: range.step || 0.1, value });
+        } else setZoomState(null);
+        if (current !== attempt.current) return;
         setInfo({
           width: video.videoWidth,
           height: video.videoHeight,
@@ -111,7 +146,20 @@ export function useCamera() {
 
   useEffect(() => stop, [stop]);
 
-  return { videoRef, status, error, info, devices, start };
+  const setZoom = useCallback(async (value: number) => {
+    const track = streamRef.current?.getVideoTracks()[0];
+    if (!track) return;
+    setZoomState((z) => z && { ...z, value });
+    try {
+      await track.applyConstraints({ advanced: [{ zoom: value } as MediaTrackConstraintSet] });
+      const id = track.getSettings().deviceId ?? '';
+      localStorage.setItem(ZOOM_KEY, JSON.stringify({ ...savedZooms(), [id]: value }));
+    } catch {
+      // Manche Kameras lehnen einzelne Stufen ab; dann bleibt der alte Zoom
+    }
+  }, []);
+
+  return { videoRef, status, error, info, devices, start, zoom, setZoom };
 }
 
 /** Hält den Bildschirm an, solange `active` gilt (ab iOS 16.4). */

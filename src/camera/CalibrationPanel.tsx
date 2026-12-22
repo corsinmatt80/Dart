@@ -42,8 +42,8 @@ function hints({ H, confidence }: Calibration, t: (de: string, en: string) => st
               `Resolution is fine (triple ring ${tripleWidth.toFixed(0)} pixels wide)`
             )
           : t(
-              `Board zu klein (Triple-Ring nur ${tripleWidth.toFixed(0)} Pixel breit): näher ran`,
-              `Board too small (triple ring only ${tripleWidth.toFixed(0)} pixels wide): move closer`
+              `Board zu klein (Triple-Ring nur ${tripleWidth.toFixed(0)} Pixel breit): zoomen oder näher ran`,
+              `Board too small (triple ring only ${tripleWidth.toFixed(0)} pixels wide): zoom in or move closer`
             ),
     },
     {
