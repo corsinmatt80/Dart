@@ -1,8 +1,9 @@
 import { ReactNode } from 'react';
 import { ArrowLeft, Camera } from 'lucide-react';
 import { GameType } from '../games/types';
-import { navigateTo } from '../lib/navigation';
+import { keepCamera, navigateTo } from '../lib/navigation';
 import { useT } from '../hooks/useT';
+import { useLink } from '../remote/link';
 
 interface SetupLayoutProps {
   game: GameType;
@@ -15,6 +16,8 @@ interface SetupLayoutProps {
 
 function SetupLayout({ game, title, motif, onStart, onBack, children }: SetupLayoutProps) {
   const t = useT();
+  // Laptop mit verbundenem Handy: Das Handy filmt, hier läuft nur die Anzeige
+  const display = useLink((s) => s.role === 'anzeige');
   return (
     <main data-world={game} className="min-h-dvh px-4 pb-6">
       <div className="mx-auto max-w-md">
@@ -29,18 +32,33 @@ function SetupLayout({ game, title, motif, onStart, onBack, children }: SetupLay
         <div className="space-y-6">{children}</div>
 
         <div className="mt-8 grid gap-2">
-          <button
-            onClick={() => {
-              onStart();
-              navigateTo('spielen');
-            }}
-            className="btn-go"
-          >
-            <Camera size={22} /> {t('Mit Kamera spielen', 'Play with camera')}
-          </button>
-          <button onClick={onStart} className="btn">
-            {t('Ohne Kamera, von Hand eintragen', 'Without camera, enter by hand')}
-          </button>
+          {display ? (
+            <button onClick={onStart} className="btn-go">
+              {t('Spiel starten, das Handy filmt', 'Start game, the phone films')}
+            </button>
+          ) : (
+            <>
+              <button
+                onClick={() => {
+                  onStart();
+                  navigateTo('spielen');
+                }}
+                className="btn-go"
+              >
+                <Camera size={22} /> {t('Mit Kamera spielen', 'Play with camera')}
+              </button>
+              <button
+                onClick={() => {
+                  // Lief die Kamera noch im Hintergrund, ist sie jetzt nicht mehr gefragt
+                  keepCamera(false);
+                  onStart();
+                }}
+                className="btn"
+              >
+                {t('Ohne Kamera, von Hand eintragen', 'Without camera, enter by hand')}
+              </button>
+            </>
+          )}
         </div>
       </div>
     </main>

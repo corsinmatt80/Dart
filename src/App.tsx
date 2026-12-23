@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useAppStore } from './store/appStore';
 import { getRouteFromHash, keepCamera, navigateTo, navigateToMenu, useCameraHold } from './lib/navigation';
 import { GameType } from './games/types';
@@ -34,8 +34,10 @@ function App() {
   const gameType = useAppStore((s) => s.gameState?.type);
   const t = useT();
   const [route, setRoute] = useState(getRouteFromHash);
+  const display = useLink((s) => s.role === 'anzeige');
   const view = useLink((s) => (s.role === 'anzeige' ? s.view : null));
-  const kept = useCameraHold((s) => s.kept);
+  // Der Laptop filmt nie selbst, auch wenn er einmal auf der Kamera-Seite war
+  const kept = useCameraHold((s) => s.kept) && !display;
 
   // Verbindung Handy ↔ Laptop nach dem Scannen oder Neuladen
   useEffect(resumeLink, []);
@@ -54,16 +56,32 @@ function App() {
   // Handy: Die Kamera bleibt im Menü und Setup an; ein laufendes Spiel geht zurück zur Kamera
   const otherPage = route === 'anzeige' || (route !== 'spielen' && CAMERA_ROUTES.includes(route));
   useEffect(() => {
-    if (route === 'spielen') keepCamera(true);
+    if (display) keepCamera(false);
+    else if (route === 'spielen') keepCamera(true);
     else if (otherPage) keepCamera(false);
     else if (kept && isGameType(route) && gameType === route) navigateTo('spielen');
-  }, [route, otherPage, kept, gameType]);
+  }, [route, otherPage, kept, gameType, display]);
 
-  // Laptop: Sobald am Handy gespielt wird, das Spiel zeigen. Ins Menü darf man trotzdem.
+  // Handy: Wird am Laptop ein neues Spiel gestartet, gleich zurück zur Kamera
+  const hadGame = useRef(!!gameType);
+  useEffect(() => {
+    if (kept && gameType && !hadGame.current && route !== 'spielen') navigateTo('spielen');
+    hadGame.current = !!gameType;
+  }, [gameType]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Laptop: Sobald am Handy ein Spiel läuft, es zeigen. Wer selbst ins Menü geht,
+  // bleibt dort, bis ein neues Spiel beginnt (auch wenn sich das Handy neu verbindet).
   const watching = !!view;
+  const follow = useRef(true);
+  useEffect(() => {
+    if (!gameType) follow.current = true;
+  }, [gameType]);
+  useEffect(() => {
+    if (watching && route !== gameType) follow.current = false;
+  }, [route]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const type = useAppStore.getState().gameState?.type;
-    if (watching && type) navigateTo(type);
+    if (watching && type && follow.current) navigateTo(type);
   }, [watching]);
 
   if (view && gameType === route) return <CameraDisplay view={view} />;
